@@ -37,12 +37,9 @@ sauverReglages();
 const deux = (n) => String(n).padStart(2, "0");
 const cleDe = (d) => `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`;
 const dateDe = (k) => { const [a, m, j] = k.split("-").map(Number); return new Date(a, m - 1, j); };
-const lundiDe = (k) => { const d = dateDe(k); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return cleDe(d); };
 const jourDeIso = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : cleDe(d); };
-const moisDeIso = (iso) => jourDeIso(iso).slice(0, 7);
 const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const fmtLong = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" });
-const fmtMois = new Intl.DateTimeFormat("fr-FR", { month: "long" });
 const liste = (noms) => noms.join(" · ");
 
 /* =========================================================
@@ -52,24 +49,9 @@ const liste = (noms) => noms.join(" · ");
    ========================================================= */
 
 const ETATS = {
-  // Une pastille tant que rien n'est noté aujourd'hui (ou jusqu'à ce que Budget soit ouvert),
-  // une autre quand le bilan du mois dernier attend d'être lu.
-  budget(d, c) {
-    const noteAujourdhui = d.mouvements.some((m) => m && jourDeIso(m.date) === c.t);
-    let pastille = 0;
-    const infos = [];
-    if (!noteAujourdhui) {
-      if (c.vu.budget !== c.t) pastille++;
-      infos.push(c.heure >= 18 ? "As-tu noté tes dépenses d'aujourd'hui ?" : "Pense à noter tes dépenses au fil de la journée");
-    }
-    const prec = new Date(); prec.setDate(1); prec.setMonth(prec.getMonth() - 1);
-    const cle = `${prec.getFullYear()}-${deux(prec.getMonth() + 1)}`;
-    if (d.bilanVu !== cle && d.mouvements.some((m) => m && moisDeIso(m.date) === cle)) {
-      pastille++;
-      const mois = fmtMois.format(prec);
-      infos.push(`Ton bilan ${/^[aeiou]/i.test(mois) ? "d'" : "de "}${mois} est prêt`);
-    }
-    return { pastille, infos };
+  // Budget : pas de notifications (ni pastille ni bandeau), à la demande de Frank (28/11/2026).
+  budget() {
+    return { pastille: 0, infos: [] };
   },
 
   // Les articles encore à prendre.
@@ -120,30 +102,13 @@ const ETATS = {
     return { pastille: 1, infos: [soir ? "Note ta journée dans Journal" : "Ce soir, pense à noter ta journée dans Journal"] };
   },
 
-  // Les séances qui manquent pour l'objectif de la semaine (ou la séance commencée).
-  salle(d, c) {
-    const modeles = Array.isArray(d.modeles) ? d.modeles : [];
-    if (!d.seances.length && !modeles.length && !d.enCours) return { pastille: 0, infos: [] };
-    if (d.enCours) return { pastille: 1, infos: [`Ta séance ${d.enCours.nom ? `« ${d.enCours.nom} » ` : ""}est en cours dans Salle`] };
-    const obj = Math.min(7, Math.max(1, Math.round(Number(d.reglages && d.reglages.objectif) || 3)));
-    const fins = d.seances.filter((s) => s && s.fin && s.debut);
-    const lundi = lundiDe(c.t);
-    const n = fins.filter((s) => lundiDe(jourDeIso(s.debut) || c.t) === lundi).length;
-    const reste = Math.max(0, obj - n);
-    const infos = [];
-    if (reste && !fins.some((s) => jourDeIso(s.debut) === c.t)) {
-      // Séance conseillée : la séance type faite il y a le plus longtemps (comme dans Salle).
-      const derniere = {};
-      for (const s of fins) if (s.modele && (!derniere[s.modele] || s.debut > derniere[s.modele])) derniere[s.modele] = s.debut;
-      let conseil = null;
-      for (const m of modeles) if (m && Array.isArray(m.items) && m.items.length && (!conseil || (derniere[m.id] || "") < (derniere[conseil.id] || ""))) conseil = m;
-      infos.push(`Encore ${pl(reste, "séance")} cette semaine${conseil && conseil.nom ? ` · conseillée : ${conseil.nom}` : ""}`);
-    }
-    return { pastille: reste, infos };
+  // Salle : pas de notifications (ni pastille ni bandeau), à la demande de Frank (28/11/2026).
+  salle() {
+    return { pastille: 0, infos: [] };
   },
 };
 // Ordre du bandeau : ce que Frank a demandé d'abord, puis le reste de la journée.
-const ORDRE_BANDEAU = ["habitudes", "maxilla", "todo", "salle", "journal", "budget"];
+const ORDRE_BANDEAU = ["habitudes", "maxilla", "todo", "journal"];
 
 function calculer() {
   const maintenant = new Date();
