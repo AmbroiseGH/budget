@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Planning</title>
+  <meta name="description" content="Ta semaine en un coup d'œil : des blocs à l'heure près, et les évènements qui reviennent chaque semaine.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Planning">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#f7f6f2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f0f11" media="(prefers-color-scheme: dark)">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preload" href="fonts/jakarta-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/instrument-italique.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <header class="tete">
+      <div class="ligne">
+        <p id="sous-titre" class="sous-titre"></p>
+        <div class="bascule" role="tablist" aria-label="Affichage">
+          <button id="vue-semaine" role="tab" aria-selected="true">Semaine</button>
+          <button id="vue-jour" role="tab" aria-selected="false">Jour</button>
+        </div>
+      </div>
+      <div class="ligne">
+        <h1 id="mois" class="mois"></h1>
+        <div class="nav">
+          <button id="btn-aujourdhui" class="pilule" hidden>Aujourd'hui</button>
+          <button id="prec" class="rond" aria-label="Précédent"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <button id="suiv" class="rond" aria-label="Suivant"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+        </div>
+      </div>
+    </header>
+
+    <div class="bande">
+      <div class="coin" aria-hidden="true"></div>
+      <div id="jours" class="jours" role="tablist" aria-label="Jours de la semaine"></div>
+    </div>
+
+    <div id="defile" class="defile">
+      <div id="toile" class="toile">
+        <div id="heures" class="heures" aria-hidden="true"></div>
+        <div id="colonnes" class="colonnes"></div>
+      </div>
+    </div>
+
+    <p id="astuce" class="astuce" hidden>
+      <span><b>Touche</b> un créneau pour ajouter · <b>maintiens et glisse</b> pour dessiner un bloc ou le déplacer</span>
+      <button id="astuce-ok" aria-label="Compris">✕</button>
+    </p>
+
+    <button id="ajouter" class="ajouter" aria-label="Ajouter un évènement"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  </div>
+
+  <!-- Feuille du bas (édition, choix) -->
+  <div id="feuille" class="feuille" hidden>
+    <div class="voile" data-fermer></div>
+    <div id="panneau" class="panneau" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="app.js"></script>
+  <!-- Apps : bouton de retour dans Apps, ou transfert depuis l'ancienne appli (voir apps/pont.js) -->
+  <script src="../apps/pont.js" data-app="planning" data-nom="Planning" data-cle="planning.v1"></script>
+</body>
+</html>

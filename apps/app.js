@@ -107,8 +107,22 @@ const ETATS = {
     return { pastille: 0, infos: [] };
   },
 };
+// Planning : pas de pastille, sauf pour un évènement marqué « urgent » aujourd'hui (pas encore fini).
+ETATS.planning = (d, c) => {
+  const js = ((dateDe(c.t).getDay() + 6) % 7) + 1;
+  const maintenant = c.heure * 60 + new Date().getMinutes();
+  const hm = (m) => `${deux(Math.floor(m / 60))}:${deux(m % 60)}`;
+  const urgents = d.evenements.filter((e) => e && e.urgent && (e.rec
+    ? Array.isArray(e.rec.jours) && e.rec.jours.includes(js) && c.t >= e.date && !(e.rec.fin && c.t > e.rec.fin) && !(Array.isArray(e.exceptions) && e.exceptions.includes(c.t))
+    : e.date === c.t) && Number(e.debut) + Number(e.duree) > maintenant)
+    .sort((a, b) => a.debut - b.debut);
+  return {
+    pastille: urgents.length,
+    infos: urgents.length ? [`Urgent aujourd'hui : ${liste(urgents.map((e) => `${e.titre || "Sans titre"} à ${hm(e.debut)}`))}`] : [],
+  };
+};
 // Ordre du bandeau : ce que Frank a demandé d'abord, puis le reste de la journée.
-const ORDRE_BANDEAU = ["habitudes", "maxilla", "todo", "journal"];
+const ORDRE_BANDEAU = ["planning", "habitudes", "maxilla", "todo", "journal"];
 
 function calculer() {
   const maintenant = new Date();
