@@ -65,6 +65,12 @@
       resume: (d) => `${pl(d.seances.filter((s) => s && s.fin).length, "séance")} · ${pl(Array.isArray(d.modeles) ? d.modeles.length : 0, "séance type", "séances types")}`,
       ancienne: { dossier: "salle", fichier: "salle.json" },
     },
+    {
+      id: "planning", nom: "Planning", dossier: "planning/", cle: "planning.v1", couleur: "#2a2a30",
+      unite: ["évènement", "évènements"],
+      valide: (d) => estObjet(d) && Array.isArray(d.evenements),
+      compter: (d) => d.evenements.length,
+    },
   ];
   const APPLI = Object.fromEntries(APPLIS.map((a) => [a.id, a]));
   const APPLI_PAR_CLE = Object.fromEntries(APPLIS.map((a) => [a.cle, a]));
