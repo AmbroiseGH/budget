@@ -2,7 +2,7 @@
   "id": "/budget/apps/",
   "name": "Apps",
   "short_name": "Apps",
-  "description": "Toutes mes applis au même endroit : Budget, Courses, Habitudes, Tâches, Journal, Maxilla et Salle.",
+  "description": "Toutes mes applis au même endroit : Budget, Courses, Habitudes, Tâches, Journal, Maxilla, Salle et Planning.",
   "lang": "fr",
   "start_url": "./",
   "scope": "../",
@@ -11,8 +11,139 @@
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  },
+  "categories": [
+    "productivity",
+    "finance",
+    "lifestyle"
+  ],
+  "shortcuts": [
+    {
+      "name": "Budget",
+      "url": "../",
+      "icons": [
+        {
+          "src": "../icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Courses",
+      "url": "../courses/",
+      "icons": [
+        {
+          "src": "../courses/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Habitudes",
+      "url": "../habitudes/",
+      "icons": [
+        {
+          "src": "../habitudes/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Tâches",
+      "url": "../todo/",
+      "icons": [
+        {
+          "src": "../todo/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Journal",
+      "url": "../journal/",
+      "icons": [
+        {
+          "src": "../journal/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Maxilla",
+      "url": "../maxilla/",
+      "icons": [
+        {
+          "src": "../maxilla/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Salle",
+      "url": "../salle/",
+      "icons": [
+        {
+          "src": "../salle/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Planning",
+      "url": "../planning/",
+      "icons": [
+        {
+          "src": "../planning/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "captures/ordinateur.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Apps sur un ordinateur"
+    },
+    {
+      "src": "captures/telephone.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Apps sur un téléphone"
+    }
   ]
 }

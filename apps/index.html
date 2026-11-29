@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Apps</title>
-  <meta name="description" content="Toutes mes applis au même endroit : Budget, Courses, Habitudes, Tâches, Journal, Maxilla et Salle.">
+  <meta name="description" content="Toutes mes applis au même endroit : Budget, Courses, Habitudes, Tâches, Journal, Maxilla, Salle et Planning.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Apps">
@@ -79,7 +79,7 @@
       <section id="r-donnees" class="section">
         <h3>Tes données dans Apps</h3>
         <div id="donnees-liste" class="carte liste"></div>
-        <p class="aide">Elles restent sur ce téléphone, dans Apps. Chaque appli les retrouve en s'ouvrant d'ici.</p>
+        <p class="aide">Elles restent sur cet appareil, dans Apps. Chaque appli les retrouve en s'ouvrant d'ici.</p>
       </section>
 
       <section id="r-toi" class="section">
@@ -90,13 +90,22 @@
       </section>
 
       <section id="r-installer" class="section" hidden>
-        <h3>Ajouter Apps à l'écran d'accueil</h3>
-        <div class="carte">
+        <h3 id="installer-titre">Ajouter Apps à l'écran d'accueil</h3>
+        <div class="carte" id="installer-iphone">
           <ol class="etapes">
             <li>Dans <b>Safari</b>, touche le bouton <b>Partager</b> (ou « ··· » puis Partager).</li>
             <li>Choisis <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>.</li>
             <li>Ouvre Apps depuis sa nouvelle icône et récupère tes données.</li>
           </ol>
+        </div>
+        <div class="carte" id="installer-ordi" hidden>
+          <button id="installer" class="btn plein large" type="button" hidden>Installer Apps sur cet ordinateur</button>
+          <ol class="etapes" id="installer-etapes">
+            <li>Dans <b>Edge</b> ou <b>Chrome</b>, clique sur l'icône <b>Installer</b> au bout de la barre d'adresse (ou menu « ··· » → <b>Applications</b> → <b>Installer Apps</b>).</li>
+            <li>Confirme avec <b>Installer</b> : Apps s'ouvre dans sa propre fenêtre et arrive dans le menu Démarrer.</li>
+            <li>Clic droit sur son icône dans la barre des tâches → <b>Épingler</b>.</li>
+          </ol>
+          <p class="aide">Les données d'un ordinateur sont séparées de celles du téléphone. Pour retrouver les tiennes ici, connecte Google Drive ci-dessus et touche Restaurer.</p>
         </div>
       </section>
     </div>
