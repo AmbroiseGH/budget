@@ -48,6 +48,21 @@ const liste = (noms) => noms.join(" · ");
    { pastille, infos: [phrases du bandeau] }.
    ========================================================= */
 
+/* Les exercices Maxilla prévus un jour donné (programme daté de maxilla/contenu.js). */
+function maxillaDuJour(d, t) {
+  if (typeof PROGRAMMES === "undefined" || typeof EXERCICES === "undefined") return null;
+  const js = dateDe(t).getDay();
+  let plan = PROGRAMMES[0].plan;
+  for (const p of PROGRAMMES) { if (p.depuis <= t) plan = p.plan; else break; }
+  const dose = (e) => {
+    let x = e.presc;
+    for (const p of PROGRAMMES) { if (p.depuis > t) break; if (p.doses && p.doses[e.id] && p.doses[e.id].presc) x = p.doses[e.id].presc; }
+    return x;
+  };
+  const faits = (d.jours[t] && Array.isArray(d.jours[t].ex)) ? d.jours[t].ex : [];
+  return { dus: EXERCICES.filter((e) => (plan[e.id] || []).includes(js)), faits, dose };
+}
+
 const ETATS = {
   // Budget : pas de notifications (ni pastille ni bandeau), à la demande de Frank (28/11/2026).
   budget() {
@@ -81,18 +96,10 @@ const ETATS = {
 
   // Les exercices du jour pas encore cochés (le programme vient de maxilla/contenu.js).
   maxilla(d, c) {
-    if (typeof PROGRAMMES === "undefined" || typeof EXERCICES === "undefined") return null;
-    const t = c.t, js = dateDe(t).getDay();
-    let plan = PROGRAMMES[0].plan;
-    for (const p of PROGRAMMES) { if (p.depuis <= t) plan = p.plan; else break; }
-    const dose = (e) => {
-      let x = e.presc;
-      for (const p of PROGRAMMES) { if (p.depuis > t) break; if (p.doses && p.doses[e.id] && p.doses[e.id].presc) x = p.doses[e.id].presc; }
-      return x;
-    };
-    const faits = (d.jours[t] && Array.isArray(d.jours[t].ex)) ? d.jours[t].ex : [];
-    const reste = EXERCICES.filter((e) => (plan[e.id] || []).includes(js) && !faits.includes(e.id));
-    return { pastille: reste.length, infos: reste.length ? [`Maxilla : ${liste(reste.map((e) => `${e.nom} ${dose(e)}`))}`] : [] };
+    const m = maxillaDuJour(d, c.t);
+    if (!m) return null;
+    const reste = m.dus.filter((e) => !m.faits.includes(e.id));
+    return { pastille: reste.length, infos: reste.length ? [`Maxilla : ${liste(reste.map((e) => `${e.nom} ${m.dose(e)}`))}`] : [] };
   },
 
   // La journée à noter (elle se termine à 3 h du matin, comme dans Journal).
@@ -124,17 +131,69 @@ ETATS.planning = (d, c) => {
 // Ordre du bandeau : ce que Frank a demandé d'abord, puis le reste de la journée.
 const ORDRE_BANDEAU = ["planning", "habitudes", "maxilla", "todo", "journal"];
 
+/* =========================================================
+   Score journée, sur 100
+   Quatre parts, chacune au prorata de ce qui est fait aujourd'hui :
+     Habitudes 40 · Tâches 25 · Maxilla 20 · Journal 15.
+   Une part qui ne compte pas aujourd'hui (appli sans données, aucune tâche prévue…)
+   est retirée et les autres sont agrandies d'autant : le score reste sur 100.
+   Lecture seule : rien n'est écrit dans les données des applis.
+   ========================================================= */
+const POIDS_SCORE = { habitudes: 40, todo: 25, maxilla: 20, journal: 15 };
+
+const PARTS_SCORE = {
+  habitudes(d, c) {
+    const ids = d.habitudes.filter((h) => h && h.id).map((h) => h.id);
+    const faits = new Set(Array.isArray(d.jours[c.t]) ? d.jours[c.t] : []);
+    return { fait: ids.filter((id) => faits.has(id)).length, total: ids.length };
+  },
+  // Les tâches d'aujourd'hui : faites aujourd'hui + encore à faire (dont celles en retard).
+  todo(d, c) {
+    const t = d.taches.filter((x) => x && typeof x.jour === "string");
+    const faites = t.filter((x) => x.fait && x.jour === c.t).length;
+    const reste = t.filter((x) => !x.fait && x.jour <= c.t).length;
+    return { fait: faites, total: faites + reste };
+  },
+  maxilla(d, c) {
+    const m = maxillaDuJour(d, c.t);
+    if (!m) return null;
+    return { fait: m.dus.filter((e) => m.faits.includes(e.id)).length, total: m.dus.length };
+  },
+  // La journée se termine à 3 h du matin, comme dans Journal.
+  journal(d, c) {
+    return { fait: d.jours[c.tJournal] ? 1 : 0, total: 1 };
+  },
+};
+
+function scoreJournee(etats) {
+  const parts = [];
+  for (const id of Object.keys(POIDS_SCORE)) {
+    const e = etats.find((x) => x.a.id === id);
+    if (!e || !e.l.valide) continue;
+    let p = null;
+    try { p = PARTS_SCORE[id](e.l.donnees, etats.c); } catch (err) { p = null; }
+    if (!p || !p.total) continue;
+    parts.push({ a: e.a, poids: POIDS_SCORE[id], fait: Math.min(p.fait, p.total), total: p.total });
+  }
+  const somme = parts.reduce((s, p) => s + p.poids, 0);
+  if (!somme) return null;
+  for (const p of parts) p.points = (p.poids / somme) * 100 * (p.fait / p.total);
+  return { score: Math.round(parts.reduce((s, p) => s + p.points, 0)), parts };
+}
+
 function calculer() {
   const maintenant = new Date();
   const c = { t: cleDe(maintenant), heure: maintenant.getHours(), vu: reglages.vu || {} };
   const dj = new Date(maintenant); if (c.heure < 3) dj.setDate(dj.getDate() - 1);
   c.tJournal = cleDe(dj);
-  return APPLIS.map((a) => {
+  const etats = APPLIS.map((a) => {
     const l = lireAppli(a);
     let e = null;
     if (l.valide) { try { e = ETATS[a.id](l.donnees, c); } catch (err) { e = null; } }
     return { a, l, present: l.valide && l.n > 0, pastille: e ? e.pastille : 0, infos: e ? e.infos : [] };
   });
+  etats.c = c;
+  return etats;
 }
 
 /* =========================================================
@@ -183,6 +242,7 @@ function rendre(force = false) {
   const etats = calculer();
   derniersEtats = etats;
   rendreEntete();
+  rendreScore(etats);
   const sig = JSON.stringify(etats.map((e) => [e.a.id, e.pastille, e.infos, e.present])) + new Date().getHours();
   if (force || sig !== signature) {
     signature = sig;
@@ -202,6 +262,53 @@ function rendreEntete() {
   }
   $("salut").textContent = `${h >= 18 || h < 5 ? "Bonsoir" : "Bonjour"}${prenom ? " " + prenom.trim() : ""}`;
 }
+
+/* ---------- Le score journée ---------- */
+const MOTS_SCORE = [[100, "Journée parfaite ✨"], [85, "Superbe journée"], [65, "Belle lancée"], [40, "Ça avance"], [15, "C'est parti"], [0, "La journée commence"]];
+function couleurScore(n) { return n >= 85 ? "var(--menthe)" : n >= 60 ? "var(--ciel)" : n >= 35 ? "var(--beurre)" : "var(--rose)"; }
+let sigScore = "";
+
+function rendreScore(etats) {
+  const s = scoreJournee(etats);
+  const bloc = $("score");
+  bloc.hidden = !s;
+  if (!s) { sigScore = ""; return; }
+  const sig = JSON.stringify([s.score, s.parts.map((p) => [p.a.id, p.fait, p.total])]);
+  if (sig === sigScore) return;
+  const avant = sigScore ? Number($("score-nombre").textContent) || 0 : 0;
+  sigScore = sig;
+  const mot = MOTS_SCORE.find(([seuil]) => s.score >= seuil)[1];
+  bloc.style.setProperty("--score-c", couleurScore(s.score));
+  bloc.setAttribute("aria-label", `Score journée : ${s.score} sur 100. ${mot}. ` +
+    s.parts.map((p) => `${p.a.nom} ${p.a.id === "journal" ? (p.fait ? "rempli" : "pas encore rempli") : `${p.fait} sur ${p.total}`}`).join(", "));
+  // L'anneau (circonférence 100 pour lire directement le score).
+  $("score-arc").style.strokeDasharray = `${s.score} 100`;
+  // Le nombre monte doucement jusqu'au score.
+  const fin = s.score, debut = Math.min(avant, fin), t0 = performance.now(), duree = reduit ? 0 : 700;
+  const pas = (t) => {
+    const k = duree ? Math.min(1, (t - t0) / duree) : 1;
+    $("score-nombre").textContent = String(Math.round(debut + (fin - debut) * (1 - Math.pow(1 - k, 3))));
+    if (k < 1) requestAnimationFrame(pas);
+  };
+  requestAnimationFrame(pas);
+  $("score-mot").textContent = mot;
+  $("score-parts").replaceChildren(...s.parts.map((p) => el("a", { class: "part", href: lienDe(p.a), style: `--c:${p.a.couleur}`, tabindex: "-1" },
+    el("img", { src: iconeDe(p.a), alt: "", width: "18", height: "18" }),
+    el("span", { class: "part-txt" },
+      el("span", { class: "part-nom" }, p.a.nom),
+      el("span", { class: "part-val" }, p.a.id === "journal" ? (p.fait ? "Noté ✓" : "À noter") : `${p.fait}/${p.total}`)),
+    el("span", { class: "part-barre", "aria-hidden": "true" }, el("i", { style: `width:${Math.round((p.fait / p.total) * 100)}%` })))));
+  const somme = s.parts.reduce((x, p) => x + p.poids, 0);
+  $("score-calcul").textContent = "Chaque appli compte pour une part du score, au prorata de ce que tu as fait aujourd'hui : " +
+    s.parts.map((p) => `${p.a.nom} ${Math.round((p.poids / somme) * 100)} pts`).join(", ") + "." +
+    (s.parts.length < 4 ? " Une appli sans rien de prévu aujourd'hui ne compte pas : les autres prennent sa place." : "") +
+    " Les tâches en retard comptent dans celles du jour.";
+}
+$("score-info").addEventListener("click", () => {
+  const c = $("score-calcul"), ouvert = c.hidden;
+  c.hidden = !ouvert;
+  $("score-info").setAttribute("aria-expanded", String(ouvert));
+});
 
 function rendreGrille(etats) {
   $("grille").replaceChildren(...etats.map((e) => {

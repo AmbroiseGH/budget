@@ -139,6 +139,42 @@ a { color: inherit; }
 .date { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--doux); font-size: 14.5px; font-weight: 600; }
 h1 { margin: 8px 0 0; font-size: 38px; line-height: 1.06; font-weight: 800; letter-spacing: -.035em; }
 
+/* Le score journée */
+.score {
+  margin: -8px 0 30px; padding: 16px; border-radius: 24px;
+  background: var(--carte); box-shadow: var(--ombre-carte); border: 1px solid var(--trait);
+}
+.score-haut { position: relative; display: flex; align-items: center; gap: 14px; }
+.score-anneau { width: 76px; height: 76px; flex: none; transform: rotate(-90deg); }
+.score-anneau circle { fill: none; stroke-width: 4.2; }
+.score-fond { stroke: var(--carte-2); }
+.score-arc { stroke: var(--score-c, var(--menthe)); stroke-linecap: round; transition: stroke-dasharray .7s cubic-bezier(.3, .7, .3, 1), stroke .4s ease; }
+@media (prefers-reduced-motion: reduce) { .score-arc { transition: none; } }
+.score-chiffre {
+  position: absolute; left: 0; top: 0; width: 76px; height: 76px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;
+}
+.score-chiffre b { font-size: 25px; font-weight: 800; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.score-chiffre small { margin-top: 2px; color: var(--doux); font-size: 10.5px; font-weight: 700; }
+.score-titre { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.score-etiquette { color: var(--doux); font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.score-mot { font-size: 19px; font-weight: 800; letter-spacing: -.02em; }
+.score-info { align-self: flex-start; width: 32px; height: 32px; margin: -4px -4px 0 0; display: grid; place-items: center; border-radius: 50%; color: var(--doux); }
+.score-info svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.score-info[aria-expanded="true"] { background: var(--verre); color: var(--texte); }
+.score-parts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.part {
+  display: grid; grid-template-columns: 18px 1fr; grid-template-rows: auto auto; gap: 7px 8px; align-items: center;
+  padding: 9px 10px 10px; border-radius: 14px; background: var(--carte-2); text-decoration: none; color: var(--texte);
+}
+.part img { width: 18px; height: 18px; border-radius: 5px; }
+.part-txt { display: flex; justify-content: space-between; gap: 6px; min-width: 0; font-size: 13px; font-weight: 700; }
+.part-nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.part-val { flex: none; color: var(--doux); font-weight: 600; font-variant-numeric: tabular-nums; }
+.part-barre { grid-column: 1 / -1; height: 5px; border-radius: 99px; background: var(--verre); overflow: hidden; }
+.part-barre i { display: block; height: 100%; border-radius: inherit; background: var(--c); transition: width .6s cubic-bezier(.3, .7, .3, 1); }
+.score-calcul { margin: 12px 2px 0; color: var(--doux); font-size: 13px; line-height: 1.45; }
+
 /* La grille des applis */
 .grille { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 30px 6px; }
 .appli {
