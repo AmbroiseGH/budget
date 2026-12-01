@@ -16,34 +16,34 @@
 
   const APPLIS = [
     {
-      id: "budget", nom: "Budget", dossier: "", cle: "budget.v1", couleur: "#16a36b",
+      id: "budget", nom: "Budget", dossier: "", cle: "budget.v1", couleur: "#3d7f63",
       unite: ["mouvement", "mouvements"],
       valide: (d) => estObjet(d) && Array.isArray(d.mouvements),
       compter: (d) => d.mouvements.length,
       ancienne: { dossier: "budget", fichier: "budget.json" },
     },
     {
-      id: "courses", nom: "Courses", dossier: "courses/", cle: "courses.v1", couleur: "#0d9466",
+      id: "courses", nom: "Courses", dossier: "courses/", cle: "courses.v1", couleur: "#3b7c7c",
       unite: ["article", "articles"],
       valide: (d) => estObjet(d) && Array.isArray(d.articles) && Array.isArray(d.recurrents),
       compter: (d) => d.articles.length + d.recurrents.length,
       resume: (d) => `${pl(d.articles.length, "article")} sur la liste · ${pl(d.recurrents.length, "récurrent")}`,
     },
     {
-      id: "habitudes", nom: "Habitudes", dossier: "habitudes/", cle: "habitudes.v1", couleur: "#ea5f12",
+      id: "habitudes", nom: "Habitudes", dossier: "habitudes/", cle: "habitudes.v1", couleur: "#b8683f",
       unite: ["jour", "jours"],
       valide: (d) => estObjet(d) && Array.isArray(d.habitudes) && estObjet(d.jours),
       compter: (d) => nbCles(d.jours),
       ancienne: { dossier: "habit tracker", fichier: "habitudes.json" },
     },
     {
-      id: "todo", nom: "Tâches", dossier: "todo/", cle: "todo.v1", couleur: "#2f6bff",
+      id: "todo", nom: "Tâches", dossier: "todo/", cle: "todo.v1", couleur: "#47669e",
       unite: ["tâche", "tâches"],
       valide: (d) => estObjet(d) && Array.isArray(d.taches),
       compter: (d) => d.taches.length,
     },
     {
-      id: "journal", nom: "Journal", dossier: "journal/", cle: "journal.v1", couleur: "#6a4ff0",
+      id: "journal", nom: "Journal", dossier: "journal/", cle: "journal.v1", couleur: "#8a5878",
       unite: ["journée", "journées"],
       valide: (d) => estObjet(d) && estObjet(d.jours),
       compter: (d) => nbCles(d.jours) + (d.secret ? 1 : 0),
@@ -58,7 +58,7 @@
       ancienne: { dossier: "maxilla", fichier: "maxilla.json" },
     },
     {
-      id: "salle", nom: "Salle", dossier: "salle/", cle: "salle.v1", couleur: "#8b5cf6",
+      id: "salle", nom: "Salle", dossier: "salle/", cle: "salle.v1", couleur: "#65519a",
       unite: ["séance", "séances"],
       valide: (d) => estObjet(d) && Array.isArray(d.seances) && Array.isArray(d.exercices),
       compter: (d) => d.seances.length + (Array.isArray(d.modeles) ? d.modeles.length : 0),
@@ -66,7 +66,7 @@
       ancienne: { dossier: "salle", fichier: "salle.json" },
     },
     {
-      id: "planning", nom: "Planning", dossier: "planning/", cle: "planning.v1", couleur: "#2a2a30",
+      id: "planning", nom: "Planning", dossier: "planning/", cle: "planning.v1", couleur: "#565d6d",
       unite: ["évènement", "évènements"],
       valide: (d) => estObjet(d) && Array.isArray(d.evenements),
       compter: (d) => d.evenements.length,
