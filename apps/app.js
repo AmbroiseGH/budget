@@ -425,8 +425,29 @@ function rendreReglages() {
   rendreDrive();
   rendreDonnees();
   $("prenom").value = reglages.prenom || "";
-  $("r-installer").hidden = autonome();
+  rendreInstaller();
 }
+
+/* ---------- Installer (iPhone : Safari ; ordinateur : Edge ou Chrome) ---------- */
+const surIphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+let invitation = null; // l'invitation d'installation que Edge/Chrome proposent
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); invitation = e; rendreInstaller(); });
+addEventListener("appinstalled", () => { invitation = null; rendreInstaller(); toast("Apps est installée sur cet ordinateur."); });
+
+function rendreInstaller() {
+  $("r-installer").hidden = autonome();
+  $("installer-iphone").hidden = !surIphone;
+  $("installer-ordi").hidden = surIphone;
+  $("installer-titre").textContent = surIphone ? "Ajouter Apps à l'écran d'accueil" : "Installer Apps sur cet ordinateur";
+  $("installer").hidden = !invitation;
+}
+$("installer").addEventListener("click", async () => {
+  if (!invitation) return;
+  const inv = invitation;
+  invitation = null;
+  await inv.prompt();
+  rendreInstaller();
+});
 
 /* ---------- Google Drive ---------- */
 function bouton(texte, action, classe = "") {
@@ -481,7 +502,7 @@ function rendreDrive() {
       bouton("Restaurer…", () => chercherEtAfficher(false))));
     if (sauvegardesTrouvees) enfants.push(listeSauvegardes());
     enfants.push(el("button", { class: "lien discret", type: "button", onclick: () => {
-      if (!confirm("Déconnecter Google Drive de Apps ? Tes données restent sur ce téléphone et sur Google Drive.")) return;
+      if (!confirm("Déconnecter Google Drive de Apps ? Tes données restent sur cet appareil et sur Google Drive.")) return;
       D.deconnecter(); sauvegardesTrouvees = null; infoDrive = null; rendreDrive(); rendreEtatSauvegarde();
     } }, "Se déconnecter de Google"));
   }
@@ -581,7 +602,7 @@ function importerTransfert(texte) {
         `Remplacer les données de ${a.nom} dans Apps par celles de l'ancienne appli ?\n\n` +
         `Ancienne appli : ${resumeDe(a, d)}${o.date ? ` (copiées ${AppsDrive.quand(o.date)})` : ""}\n` +
         `Dans Apps : ${ici.valide ? ici.resume : "données illisibles"}\n\n` +
-        "Une copie des données actuelles d'Apps est gardée sur ce téléphone.");
+        "Une copie des données actuelles d'Apps est gardée sur cet appareil.");
       if (!ok) continue;
     }
     try {
@@ -589,7 +610,7 @@ function importerTransfert(texte) {
       localStorage.setItem(cle, brut);
       faits.push(`${a.nom} récupéré (${resumeDe(a, d)})`);
     } catch (e) {
-      toast(`Impossible d'écrire ${a.nom} sur ce téléphone (mémoire pleine ?)`, { erreur: true });
+      toast(`Impossible d'écrire ${a.nom} sur cet appareil (mémoire pleine ?)`, { erreur: true });
     }
   }
   if (faits.length) toast(faits.join(" · ") + " ✓", { duree: 4200 });
