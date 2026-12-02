@@ -611,7 +611,7 @@ function rendreHeros() {
       el("span", { class: "pastille vert" }, el("i", { class: "point-vif" }), "Séance en cours"),
       el("div", { class: "en-cours-ligne" },
         el("h2", {}, ec.nom),
-        el("span", { class: "chrono", "data-chrono": ec.debut }, fmtChrono(Date.now() - new Date(ec.debut)))),
+        el("span", { class: "duree-en-cours", "data-chrono": ec.debut }, fmtChrono(Date.now() - new Date(ec.debut)))),
       el("p", { class: "aide", style: "margin:-6px 0 14px" }, c.faites ? `${pluriel(c.faites, "série")} sur ${c.total} ${c.faites > 1 ? "faites" : "faite"}` : `${pluriel(c.total, "série")} à faire`),
       el("button", { class: "bouton principal", onclick: () => ouvrirLogger() }, icone("lecture"), "Reprendre la séance")));
     return;
@@ -2420,7 +2420,8 @@ function rendre() {
   else if (vue === "exercices") rendreExercices();
   else rendreProgres();
 }
-function allerA(nom) {
+const ORDRE_VUES = ["accueil", "exercices", "progres"];
+function allerA(nom, sens = 0) {
   vue = nom;
   if (L) return;
   for (const v of document.querySelectorAll(".vue")) {
@@ -2435,8 +2436,67 @@ function allerA(nom) {
   }
   rendre();
   window.scrollTo(0, 0);
-  rejouer(document.querySelector(".vue.active"), "entree");
+  rejouer(document.querySelector(".vue.active"), sens > 0 ? "depuis-droite" : sens < 0 ? "depuis-gauche" : "entree");
 }
+
+/* Glisser à gauche ou à droite pour passer d'un onglet à l'autre (Séance ⇄ Exercices ⇄ Progrès).
+   Pas pendant une séance, une feuille ouverte ou le chrono ; pas depuis une courbe ni un champ ;
+   le bord gauche reste au geste de retour vers Apps (pont.js). */
+const Glisse = (() => {
+  let g = null;
+  const vueActive = () => document.querySelector(".vue.active");
+  const possible = (e) => !L && !C && !Feuille.ouverte && e.touches.length === 1 && $("fete").hidden &&
+    !e.target.closest("input, textarea, select, .cadre-courbe, .onglets, [data-sans-glisse]") && e.touches[0].clientX > 24;
+  function poser(dx) {
+    const v = vueActive();
+    if (!v) return;
+    const i = ORDRE_VUES.indexOf(vue);
+    const bout = (dx > 0 && i === 0) || (dx < 0 && i === ORDRE_VUES.length - 1);
+    const x = bout ? dx / 4 : dx * 0.45; // résistance au bout de la rangée
+    v.style.transition = "none";
+    v.style.transform = `translateX(${x}px)`;
+    v.style.opacity = String(1 - Math.min(Math.abs(x) / 600, 0.35));
+  }
+  function relacher(anime) {
+    const v = vueActive();
+    if (!v) return;
+    v.style.transition = anime ? "transform .22s var(--sortie), opacity .22s" : "none";
+    v.style.transform = ""; v.style.opacity = "";
+    if (anime) setTimeout(() => { v.style.transition = ""; }, 240);
+  }
+  document.addEventListener("touchstart", (e) => {
+    g = possible(e) ? { x0: e.touches[0].clientX, y0: e.touches[0].clientY, t0: Date.now(), dx: 0, etat: "?" } : null;
+  }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    if (!g || g.etat === "non") return;
+    const t = e.touches[0];
+    const dx = t.clientX - g.x0, dy = t.clientY - g.y0;
+    if (g.etat === "?") {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      g.etat = Math.abs(dx) > Math.abs(dy) * 1.4 ? "oui" : "non";
+      if (g.etat === "non") return;
+    }
+    g.dx = dx;
+    if (e.cancelable) e.preventDefault(); // la page ne défile pas pendant le glissé
+    poser(dx);
+  }, { passive: false });
+  const fin = () => {
+    if (!g) return;
+    const { dx, t0, etat } = g;
+    g = null;
+    if (etat !== "oui") return;
+    const rapide = Math.abs(dx) > 30 && Date.now() - t0 < 260;
+    const i = ORDRE_VUES.indexOf(vue), j = i + (dx < 0 ? 1 : -1);
+    if ((Math.abs(dx) > 70 || rapide) && j >= 0 && j < ORDRE_VUES.length) {
+      relacher(false);
+      Sons.debloquer();
+      allerA(ORDRE_VUES[j], dx < 0 ? 1 : -1);
+    } else relacher(true);
+  };
+  document.addEventListener("touchend", fin);
+  document.addEventListener("touchcancel", () => { g = null; relacher(true); });
+  return { actif: () => !!g && g.etat === "oui" };
+})();
 
 // Toutes les secondes ou presque : chronos de séance et minuteur de repos.
 function tictac() {
