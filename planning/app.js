@@ -820,7 +820,7 @@ function ouvrirEditeur({ occ = null, nouveau = null }) {
     el("div", { class: "carte" }, couleurs),
     el("div", { class: "carte" },
       el("label", { class: "rang" }, el("span", { class: "ico", html: ICO.alerte }),
-        el("span", { class: "lib" }, "Urgent", el("span", { class: "aide" }, "Une pastille dans Apps le jour même")),
+        el("span", { class: "lib" }, "Urgent", el("span", { class: "aide" }, "Une pastille dans System le jour même")),
         el("span", { class: "interrupteur" }, urgent, el("i"))),
       el("div", { class: "rang" }, el("span", { class: "ico", html: ICO.note }), note)),
     el("div", { class: "boutons" },

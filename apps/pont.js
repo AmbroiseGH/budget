@@ -73,7 +73,7 @@ body.sur-jour .apps-retour{color:#fff;background:rgba(255,255,255,.16);text-shad
 
     const barre = document.createElement("div");
     barre.className = "apps-barre";
-    barre.innerHTML = `<a class="apps-retour" href="${ACCUEIL}" aria-label="Revenir à Apps">${CHEVRON}${LOGO}<span>Apps</span></a>`;
+    barre.innerHTML = `<a class="apps-retour" href="${ACCUEIL}" aria-label="Revenir à System">${CHEVRON}${LOGO}<span>System</span></a>`;
     document.body.prepend(barre);
 
     gesteRetour();
@@ -227,9 +227,9 @@ body.sur-jour .apps-retour{color:#fff;background:rgba(255,255,255,.16);text-shad
     const b = document.createElement("div");
     b.className = "apps-bandeau";
     b.setAttribute("role", "region");
-    b.setAttribute("aria-label", "Transférer vers Apps");
-    b.innerHTML = `${LOGO}<span class="t"><b>Tes applis sont dans Apps</b><small>Transfère-y les données de ${NOM}</small></span>` +
-      `<button class="go" type="button">Transférer vers Apps</button><button class="x" type="button" aria-label="Plus tard">×</button>`;
+    b.setAttribute("aria-label", "Transférer vers System");
+    b.innerHTML = `${LOGO}<span class="t"><b>Tes applis sont dans System</b><small>Transfère-y les données de ${NOM}</small></span>` +
+      `<button class="go" type="button">Transférer vers System</button><button class="x" type="button" aria-label="Plus tard">×</button>`;
     document.body.append(b);
     requestAnimationFrame(() => requestAnimationFrame(() => b.classList.add("visible")));
     const retirer = () => { b.classList.remove("visible"); setTimeout(() => b.remove(), 450); };
@@ -240,19 +240,19 @@ body.sur-jour .apps-retour{color:#fff;background:rgba(255,255,255,.16);text-shad
   function ouvrirTransfert(resume, retirerBandeau) {
     const voile = document.createElement("div");
     voile.className = "apps-voile";
-    voile.innerHTML = `<div class="apps-feuille" role="dialog" aria-modal="true" aria-label="Transférer vers Apps">
+    voile.innerHTML = `<div class="apps-feuille" role="dialog" aria-modal="true" aria-label="Transférer vers System">
       ${LOGO}
-      <h2>Transférer vers Apps</h2>
-      <p>Les données de ${NOM} (${resume}) vont être copiées, pour que tu les colles dans Apps. Elles restent aussi ici : rien n'est effacé.</p>
+      <h2>Transférer vers System</h2>
+      <p>Les données de ${NOM} (${resume}) vont être copiées, pour que tu les colles dans System. Elles restent aussi ici : rien n'est effacé.</p>
       <ol>
         <li>Touche <b>Copier mes données</b>.</li>
-        <li>Ouvre <b>Apps</b> (pas encore installée ? Dans Safari : <b>ambroisegh.github.io/budget/apps</b>, puis Partager → Sur l'écran d'accueil).</li>
-        <li>Dans Apps, touche la <b>roue</b> en haut à droite, puis <b>Coller les données copiées</b>.</li>
+        <li>Ouvre <b>System</b> (pas encore installée ? Dans Safari : <b>ambroisegh.github.io/budget/apps</b>, puis Partager → Sur l'écran d'accueil).</li>
+        <li>Dans System, touche la <b>roue</b> en haut à droite, puis <b>Coller les données copiées</b>.</li>
       </ol>
       <button class="copier" type="button">Copier mes données</button>
       <textarea readonly hidden aria-label="Données à copier"></textarea>
       <button class="fermer" type="button">Fermer</button>
-      <p class="note">Une fois tout vérifié dans Apps, tu pourras supprimer l'icône de cette ancienne appli (supprimer une icône efface ses données : vérifie d'abord).</p>
+      <p class="note">Une fois tout vérifié dans System, tu pourras supprimer l'icône de cette ancienne appli (supprimer une icône efface ses données : vérifie d'abord).</p>
     </div>`;
     document.body.append(voile);
     const fermer = () => voile.remove();
@@ -262,7 +262,7 @@ body.sur-jour .apps-retour{color:#fff;background:rgba(255,255,255,.16);text-shad
     bouton.addEventListener("click", async () => {
       const brut = lire(CLE);
       if (brut === null) return;
-      const code = `Transfert vers Apps (${NOM}). À coller dans Apps, roue des réglages.\n` +
+      const code = `Transfert vers System (${NOM}). À coller dans System, roue des réglages.\n` +
         JSON.stringify({ type: "apps-transfert", v: 1, app: APP, nom: NOM, date: new Date().toISOString(), cles: { [CLE]: brut } });
       let ok = false;
       try { await navigator.clipboard.writeText(code); ok = true; } catch (e) {}
@@ -277,7 +277,7 @@ body.sur-jour .apps-retour{color:#fff;background:rgba(255,255,255,.16);text-shad
         try { ok = document.execCommand("copy"); } catch (e) {}
       }
       if (ok) {
-        bouton.textContent = "Copié ✓ · ouvre Apps et colle";
+        bouton.textContent = "Copié ✓ · ouvre System et colle";
         bouton.classList.add("ok");
         masquer(1);
         if (retirerBandeau) retirerBandeau();
