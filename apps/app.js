@@ -1,7 +1,9 @@
 "use strict";
 
 /* =========================================================
-   Apps : l'accueil qui réunit toutes les applis.
+   System (anciennement « Apps ») : l'accueil qui réunit toutes les applis.
+   Le dossier apps/, la clé apps.v1 et le service worker gardent leur nom : rien ne bouge
+   dans les données.
    - une icône par appli, avec une pastille rouge (ce qui reste à faire) ;
    - un bandeau qui défile avec ce qu'il reste à faire aujourd'hui ;
    - la roue des réglages : sauvegarde Google Drive commune, récupération des données.
@@ -63,6 +65,11 @@ function maxillaDuJour(d, t) {
   return { dus: EXERCICES.filter((e) => (plan[e.id] || []).includes(js)), faits, dose };
 }
 
+/* Salle : les jours de muscu (lundi, mercredi, vendredi) et les séances terminées un jour donné. */
+const JOURS_MUSCU = [1, 3, 5];
+const jourDeMuscu = (t) => JOURS_MUSCU.includes(dateDe(t).getDay());
+const salleFaiteLe = (d, t) => d.seances.some((s) => s && s.fin && s.debut && jourDeIso(s.debut) === t);
+
 const ETATS = {
   // Budget : pas de notifications (ni pastille ni bandeau), à la demande de Frank (28/11/2026).
   budget() {
@@ -109,9 +116,11 @@ const ETATS = {
     return { pastille: 1, infos: [soir ? "Note ta journée dans Journal" : "Ce soir, pense à noter ta journée dans Journal"] };
   },
 
-  // Salle : pas de notifications (ni pastille ni bandeau), à la demande de Frank (28/11/2026).
-  salle() {
-    return { pastille: 0, infos: [] };
+  // Salle : une pastille rouge les jours de muscu (lundi, mercredi, vendredi) tant que la séance n'est pas faite.
+  salle(d, c) {
+    if (!jourDeMuscu(c.t) || salleFaiteLe(d, c.t)) return { pastille: 0, infos: [] };
+    const enCours = d.enCours && d.enCours.debut && jourDeIso(d.enCours.debut) === c.t;
+    return { pastille: 1, infos: [enCours ? "Séance en cours dans Salle : termine-la" : "Jour de muscu : ta séance t'attend dans Salle"] };
   },
 };
 // Planning : pas de pastille, sauf pour un évènement marqué « urgent » aujourd'hui (pas encore fini).
@@ -129,17 +138,19 @@ ETATS.planning = (d, c) => {
   };
 };
 // Ordre du bandeau : ce que Frank a demandé d'abord, puis le reste de la journée.
-const ORDRE_BANDEAU = ["planning", "habitudes", "maxilla", "todo", "journal"];
+const ORDRE_BANDEAU = ["planning", "salle", "habitudes", "maxilla", "todo", "journal"];
 
 /* =========================================================
    Score journée, sur 100
-   Quatre parts, chacune au prorata de ce qui est fait aujourd'hui :
-     Habitudes 40 · Tâches 25 · Maxilla 20 · Journal 15.
+   Cinq parts, chacune au prorata de ce qui est fait aujourd'hui :
+     Habitudes 35 · Tâches 20 · Maxilla 15 · Journal 15 · Salle 15.
+   Salle compte les jours de muscu (lundi, mercredi, vendredi), et les autres jours
+   seulement si une séance a été faite.
    Une part qui ne compte pas aujourd'hui (appli sans données, aucune tâche prévue…)
    est retirée et les autres sont agrandies d'autant : le score reste sur 100.
    Lecture seule : rien n'est écrit dans les données des applis.
    ========================================================= */
-const POIDS_SCORE = { habitudes: 40, todo: 25, maxilla: 20, journal: 15 };
+const POIDS_SCORE = { habitudes: 35, todo: 20, maxilla: 15, journal: 15, salle: 15 };
 
 const PARTS_SCORE = {
   habitudes(d, c) {
@@ -162,6 +173,10 @@ const PARTS_SCORE = {
   // La journée se termine à 3 h du matin, comme dans Journal.
   journal(d, c) {
     return { fait: d.jours[c.tJournal] ? 1 : 0, total: 1 };
+  },
+  salle(d, c) {
+    const faite = salleFaiteLe(d, c.t);
+    return jourDeMuscu(c.t) || faite ? { fait: faite ? 1 : 0, total: 1 } : null;
   },
 };
 
@@ -243,6 +258,7 @@ function rendre(force = false) {
   derniersEtats = etats;
   rendreEntete();
   rendreScore(etats);
+  try { const B = bilansMois(); rendreScoreMois(B); if (ongletActif === "mois") rendreVueMois(); } catch (err) { console.error(err); }
   const sig = JSON.stringify(etats.map((e) => [e.a.id, e.pastille, e.infos, e.present])) + new Date().getHours();
   if (force || sig !== signature) {
     signature = sig;
@@ -268,6 +284,12 @@ const MOTS_SCORE = [[100, "Journée parfaite ✨"], [85, "Superbe journée"], [6
 function couleurScore(n) { return n >= 85 ? "var(--menthe)" : n >= 60 ? "var(--ciel)" : n >= 35 ? "var(--beurre)" : "var(--rose)"; }
 let sigScore = "";
 
+function valeurPart(p, voix = false) {
+  if (p.a.id === "journal") return voix ? (p.fait ? "rempli" : "pas encore rempli") : p.fait ? "Noté ✓" : "À noter";
+  if (p.a.id === "salle") return voix ? (p.fait ? "séance faite" : "séance à faire") : p.fait ? "Faite ✓" : "À faire";
+  return voix ? `${p.fait} sur ${p.total}` : `${p.fait}/${p.total}`;
+}
+
 function rendreScore(etats) {
   const s = scoreJournee(etats);
   const bloc = $("score");
@@ -280,7 +302,7 @@ function rendreScore(etats) {
   const mot = MOTS_SCORE.find(([seuil]) => s.score >= seuil)[1];
   bloc.style.setProperty("--score-c", couleurScore(s.score));
   bloc.setAttribute("aria-label", `Score journée : ${s.score} sur 100. ${mot}. ` +
-    s.parts.map((p) => `${p.a.nom} ${p.a.id === "journal" ? (p.fait ? "rempli" : "pas encore rempli") : `${p.fait} sur ${p.total}`}`).join(", "));
+    s.parts.map((p) => `${p.a.nom} ${valeurPart(p, true)}`).join(", "));
   // L'anneau (circonférence 100 pour lire directement le score).
   $("score-arc").style.strokeDasharray = `${s.score} 100`;
   // Le nombre monte doucement jusqu'au score.
@@ -296,14 +318,15 @@ function rendreScore(etats) {
     el("img", { src: iconeDe(p.a), alt: "", width: "18", height: "18" }),
     el("span", { class: "part-txt" },
       el("span", { class: "part-nom" }, p.a.nom),
-      el("span", { class: "part-val" }, p.a.id === "journal" ? (p.fait ? "Noté ✓" : "À noter") : `${p.fait}/${p.total}`)),
+      el("span", { class: "part-val" }, valeurPart(p))),
     el("span", { class: "part-barre", "aria-hidden": "true" }, el("i", { style: `width:${Math.round((p.fait / p.total) * 100)}%` })))));
   const somme = s.parts.reduce((x, p) => x + p.poids, 0);
   $("score-calcul").textContent = "Chaque appli compte pour une part du score, au prorata de ce que tu as fait aujourd'hui : " +
     s.parts.map((p) => `${p.a.nom} ${Math.round((p.poids / somme) * 100)} pts`).join(", ") + "." +
-    (s.parts.length < 4 ? " Une appli sans rien de prévu aujourd'hui ne compte pas : les autres prennent sa place." : "") +
-    " Les tâches en retard comptent dans celles du jour.";
+    (s.parts.length < 5 ? " Une appli sans rien de prévu aujourd'hui ne compte pas : les autres prennent sa place." : "") +
+    " Les tâches en retard comptent dans celles du jour. Salle compte les lundis, mercredis et vendredis (et les autres jours si tu y vas).";
 }
+$("score-mois").addEventListener("click", () => montrerOnglet("mois"));
 $("score-info").addEventListener("click", () => {
   const c = $("score-calcul"), ouvert = c.hidden;
   c.hidden = !ouvert;
@@ -331,7 +354,7 @@ function rendreBandeau(etats) {
   }
   if (!infos.length) {
     const h = new Date().getHours();
-    if (!etats.some((e) => e.present)) infos.push({ t: "Bienvenue dans Apps · touche la roue pour récupérer tes données" });
+    if (!etats.some((e) => e.present)) infos.push({ t: "Bienvenue dans System · touche la roue pour récupérer tes données" });
     else infos.push({ t: h >= 18 ? "Tout est fait pour aujourd'hui. Belle soirée ✨" : "Tout est fait pour l'instant. Belle journée ✨" });
   }
   const groupe = () => el("span", { class: "groupe" }, infos.map(({ a, t }) => a
@@ -445,11 +468,11 @@ function rendreDrive() {
   const enfants = [];
   if (!D.connecte()) {
     enfants.push(
-      el("p", { class: "texte" }, "Une seule copie de toutes tes applis dans ton Google Drive (dossier ", el("b", {}, "applications › apps"), "). Elle se met à jour toute seule à chaque fois que tu ouvres Apps ou que tu y reviens."),
+      el("p", { class: "texte" }, "Une seule copie de toutes tes applis dans ton Google Drive (dossier ", el("b", {}, "applications › apps"), "). Elle se met à jour toute seule à chaque fois que tu ouvres System ou que tu y reviens."),
       bouton("Se connecter à Google", async () => {
         try { await D.connecter(); } catch (e) { infoDrive = { texte: e.message, erreur: true }; rendreDrive(); }
       }, "plein"),
-      el("p", { class: "aide" }, "Déjà une sauvegarde (de Apps ou de tes anciennes applis) ? Connecte-toi : tu pourras la récupérer ici."));
+      el("p", { class: "aide" }, "Déjà une sauvegarde (de System ou de tes anciennes applis) ? Connecte-toi : tu pourras la récupérer ici."));
   } else {
     const e = D.etat();
     enfants.push(el("div", { class: "lignes" },
@@ -481,7 +504,7 @@ function rendreDrive() {
       bouton("Restaurer…", () => chercherEtAfficher(false))));
     if (sauvegardesTrouvees) enfants.push(listeSauvegardes());
     enfants.push(el("button", { class: "lien discret", type: "button", onclick: () => {
-      if (!confirm("Déconnecter Google Drive de Apps ? Tes données restent sur ce téléphone et sur Google Drive.")) return;
+      if (!confirm("Déconnecter Google Drive de System ? Tes données restent sur ce téléphone et sur Google Drive.")) return;
       D.deconnecter(); sauvegardesTrouvees = null; infoDrive = null; rendreDrive(); rendreEtatSauvegarde();
     } }, "Se déconnecter de Google"));
   }
@@ -578,10 +601,10 @@ function importerTransfert(texte) {
     if (ici.brut === brut) { faits.push(`${a.nom} déjà à jour`); continue; }
     if (ici.brut !== null && (ici.n > 0 || !ici.valide)) {
       const ok = confirm(
-        `Remplacer les données de ${a.nom} dans Apps par celles de l'ancienne appli ?\n\n` +
+        `Remplacer les données de ${a.nom} dans System par celles de l'ancienne appli ?\n\n` +
         `Ancienne appli : ${resumeDe(a, d)}${o.date ? ` (copiées ${AppsDrive.quand(o.date)})` : ""}\n` +
-        `Dans Apps : ${ici.valide ? ici.resume : "données illisibles"}\n\n` +
-        "Une copie des données actuelles d'Apps est gardée sur ce téléphone.");
+        `Dans System : ${ici.valide ? ici.resume : "données illisibles"}\n\n` +
+        "Une copie des données actuelles de System est gardée sur ce téléphone.");
       if (!ok) continue;
     }
     try {
@@ -598,6 +621,23 @@ function importerTransfert(texte) {
   sauvegarderAuBesoin();
 }
 
+/* ---------- Copier toutes les données (pour une nouvelle icône System) ---------- */
+$("copier-tout").addEventListener("click", async () => {
+  const cles = {};
+  for (const a of APPLIS) { const l = lireAppli(a); if (l.brut !== null) cles[a.cle] = l.brut; }
+  if (!Object.keys(cles).length) { toast("Rien à copier pour l'instant.", { erreur: true }); return; }
+  const code = "Transfert vers System (toutes les applis). À coller dans System, roue des réglages.\n" +
+    JSON.stringify({ type: "apps-transfert", v: 1, app: "toutes", nom: "System", date: new Date().toISOString(), cles });
+  let ok = false;
+  try { await navigator.clipboard.writeText(code); ok = true; } catch (e) {}
+  if (!ok) {
+    const z = $("zone-copier");
+    z.hidden = false; z.value = code; z.focus(); z.select();
+    try { ok = document.execCommand("copy"); } catch (e) {}
+  }
+  toast(ok ? "Copié ✓ Ouvre la nouvelle icône System, roue, puis Coller." : "Copie le texte affiché (appui long → Copier).", { duree: 4800 });
+});
+
 /* ---------- Prénom ---------- */
 $("prenom").addEventListener("input", () => {
   reglages = lireReglages();
@@ -609,6 +649,28 @@ $("prenom").addEventListener("input", () => {
 /* ---------- Bienvenue (Apps encore vide) ---------- */
 $("bienvenue-drive").addEventListener("click", () => ouvrirReglages("drive"));
 $("bienvenue-transfert").addEventListener("click", () => ouvrirReglages("transfert"));
+
+/* =========================================================
+   Onglets : Aujourd'hui · Mois
+   ========================================================= */
+let ongletActif = "jour";
+function montrerOnglet(o) {
+  if (o === ongletActif) { window.scrollTo({ top: 0, behavior: reduit ? "auto" : "smooth" }); return; }
+  ongletActif = o;
+  $("vue-jour").hidden = o !== "jour";
+  $("vue-mois").hidden = o !== "mois";
+  for (const [id, v] of [["onglet-jour", "jour"], ["onglet-mois", "mois"]]) {
+    $(id).classList.toggle("actif", v === o);
+    $(id).setAttribute("aria-pressed", String(v === o));
+  }
+  window.scrollTo(0, 0);
+  if (o === "mois") { moisChoisi = null; jourChoisi = null; rendreVueMois(); }
+  else rendre(true);
+}
+$("onglet-jour").addEventListener("click", () => montrerOnglet("jour"));
+$("onglet-mois").addEventListener("click", () => montrerOnglet("mois"));
+$("mois-prec").addEventListener("click", () => { moisChoisi = moisAvant(moisChoisi); jourChoisi = null; rendreVueMois(); });
+$("mois-suiv").addEventListener("click", () => { moisChoisi = moisApres(moisChoisi); jourChoisi = null; rendreVueMois(); });
 
 /* =========================================================
    Démarrage
@@ -645,7 +707,7 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("pageshow", (e) => { if (e.persisted) { rendre(true); setTimeout(sauvegarderAuBesoin, 1200); } });
 window.addEventListener("online", () => setTimeout(sauvegarderAuBesoin, 1500));
 setInterval(() => { if (document.visibilityState === "visible") rendre(); }, 60000);
-window.addEventListener("resize", () => rendreBandeau(derniersEtats));
+window.addEventListener("resize", () => { rendreBandeau(derniersEtats); if (ongletActif === "mois") rendreVueMois(); });
 
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

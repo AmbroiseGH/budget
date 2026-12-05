@@ -1,8 +1,8 @@
 {
   "id": "/budget/apps/",
-  "name": "Apps",
-  "short_name": "Apps",
-  "description": "Toutes mes applis au même endroit : Budget, Courses, Habitudes, Tâches, Journal, Maxilla et Salle.",
+  "name": "System",
+  "short_name": "System",
+  "description": "System : toutes mes applis au même endroit : Budget, Courses, Habitudes, Tâches, Journal, Maxilla et Salle.",
   "lang": "fr",
   "start_url": "./",
   "scope": "../",

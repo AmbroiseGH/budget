@@ -1032,11 +1032,11 @@ function carteReglages() {
         el("span", { class: "reglage-txt" }, el("b", {}, "Ton prénom"), el("small", {}, "Pour le bonjour de l'accueil")),
         champ),
       sons,
-      lien("nuage", "Google Drive", avecApps ? "Une seule sauvegarde pour toutes tes applis, dans Apps" : "Une copie chaque jour dans ton Drive", () => window.Drive?.ouvrir()),
+      lien("nuage", "Google Drive", avecApps ? "Une seule sauvegarde pour toutes tes applis, dans System" : "Une copie chaque jour dans ton Drive", () => window.Drive?.ouvrir()),
       avecApps ? null : lien("nuage", "Sauvegarde GitHub", "Envoi automatique vers ton dépôt privé", () => window.Sauvegarde?.ouvrir()),
       lien("exporter", "Exporter", "Un fichier .json de toutes tes données", () => window.Sauvegarde?.exporterFichier()),
       lien("importer", "Importer", "Recharger un fichier exporté", () => $("fichier").click())),
-    el("p", { class: "aide gauche" }, avecApps ? "Tes données restent sur ce téléphone. La sauvegarde d'Apps en garde une copie dans ton Google Drive, avec tes autres applis." : "Tes données restent sur ce téléphone. Active Google Drive pour en garder une copie chaque jour."));
+    el("p", { class: "aide gauche" }, avecApps ? "Tes données restent sur ce téléphone. La sauvegarde de System en garde une copie dans ton Google Drive, avec tes autres applis." : "Tes données restent sur ce téléphone. Active Google Drive pour en garder une copie chaque jour."));
 }
 
 async function importer(fichier) {

@@ -57,7 +57,7 @@
   const hasard = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (o) => o.toString(16).padStart(2, "0")).join("");
   const b64url = (octets) => btoa(String.fromCharCode(...new Uint8Array(octets))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const autonome = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-  const lieu = () => (autonome() ? "l'app Apps sur l'écran d'accueil" : "le navigateur");
+  const lieu = () => (autonome() ? "l'app System sur l'écran d'accueil" : "le navigateur");
   // Empreinte rapide (FNV-1a) pour savoir si quelque chose a changé depuis le dernier envoi.
   function empreinte(s) {
     let h = 0x811c9dc5;
@@ -318,7 +318,7 @@
   // La sauvegarde commune : toutes les applis d'un coup (celles qui n'y sont pas restent intactes).
   async function restaurerApps(id, demander) {
     const p = await lireFichier(id);
-    if (!p || p.app !== "apps" || !p.donnees || typeof p.donnees !== "object") throw new ErreurD(-3, "Ce fichier n'est pas une sauvegarde Apps valable");
+    if (!p || p.app !== "apps" || !p.donnees || typeof p.donnees !== "object") throw new ErreurD(-3, "Ce fichier n'est pas une sauvegarde System valable");
     const applis = APPLIS.filter((a) => a.valide(p.donnees[a.cle]));
     if (!applis.length) throw new ErreurD(-3, "Cette sauvegarde ne contient aucune donnée");
     const lignes = applis.map((a) => {
@@ -353,9 +353,9 @@
     if (!p || p.app !== a.id || !a.valide(p.donnees)) throw new ErreurD(-3, `Ce fichier n'est pas une sauvegarde ${a.nom} valable`);
     const ici = lireAppli(a);
     const ok = await demander(
-      `Remplacer les données de ${a.nom} dans Apps par son ancienne sauvegarde Google Drive ?\n\n` +
+      `Remplacer les données de ${a.nom} dans System par son ancienne sauvegarde Google Drive ?\n\n` +
       `Sauvegarde : ${quand(p.date)} · ${resumeDe(a, p.donnees)}\n` +
-      `Dans Apps : ${ici.brut === null ? "rien" : ici.resume || "rien"}\n\n` +
+      `Dans System : ${ici.brut === null ? "rien" : ici.resume || "rien"}\n\n` +
       "Une copie des données actuelles est gardée sur cet appareil.");
     if (!ok) return false;
     if (!garderAvant(a.cle, new Date().toISOString())) throw new ErreurD(-4, "Impossible de garder une copie des données actuelles : rien n'est changé");
