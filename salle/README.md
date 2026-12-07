@@ -9,8 +9,8 @@ Pour l'installer sur l'iPhone : ouvre le lien dans **Safari**, touche **Partager
 ## Chaque jour
 
 1. **Nouvelle séance** : l'app propose tes séances types (la « Conseillée » est celle que tu n'as pas faite depuis le plus longtemps).
-2. Tes chiffres de la dernière fois sont **en transparence** dans chaque case : tu sais toujours ce que tu dois faire.
-3. Touche une case et tape la charge puis les reps sur le pavé (**Suivant**, puis **Valider**). Sans rien taper, **✓** refait exactement la même chose que la dernière fois.
+2. Ta **meilleure série** à chaque rang (la plus lourde, et à cette charge le plus de reps ; au gainage, la plus longue) est **en transparence** dans chaque case : tu sais toujours quel record battre. Elle est calculée depuis ton historique, rien n'est modifié dans tes données.
+3. Touche une case et tape la charge puis les reps sur le pavé (**Suivant**, puis **Valider**). Sans rien taper, **✓** refait ta meilleure série.
    - **Maintiens une case puis glisse vers le bas** : sa charge, ses reps ou sa durée vont dans les séries suivantes de l'exercice (les cases visées s'allument pendant le geste, et **Annuler** apparaît juste après). Un glissé rapide fait juste défiler la page.
    - **Exercice au temps** (gainage, chaise, suspension…) : tape la durée (1 3 0 pour 1:30) ou touche **▶** pour le chrono : décompte 3-2-1, puis **Stop** quand tu lâches. La durée est notée et la série validée. S'il y a un temps à battre, l'anneau passe au vert dès que tu le dépasses.
 4. Le minuteur de repos démarre tout seul à chaque série validée (−15 s, +15 s, Passer). L'écran reste allumé pendant la séance.
@@ -20,7 +20,7 @@ Pour l'installer sur l'iPhone : ouvre le lien dans **Safari**, touche **Partager
 
 | Couleur | Quand |
 |---|---|
-| En transparence | Ce que tu as fait la dernière fois |
+| En transparence | Ta meilleure série à ce rang, toutes séances confondues |
 | **Vert** | Plus lourd que la dernière fois, plus de reps au même poids, ou tenu plus longtemps |
 | **Rouge** | Plus léger, moins de reps au même poids, ou tenu moins longtemps |
 | Normal | Pareil que la dernière fois |

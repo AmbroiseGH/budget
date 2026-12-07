@@ -342,6 +342,18 @@ function precedente(exId, avant, sauf) {
   for (let i = l.length - 1; i >= 0; i--) if (l[i].s.id !== sauf && l[i].date < avant) return l[i];
   return null;
 }
+// Meilleure série jamais faite à chaque rang (1re série, 2e…) avant une date : la plus lourde,
+// et à cette charge le plus de reps ; au temps, la plus longue. Calculé depuis l'historique, rien n'est stocké.
+const mieuxQue = (x, y) => (x.sec > 0 || y.sec > 0) ? (x.sec || 0) > (y.sec || 0)
+  : (x.kg || 0) > (y.kg || 0) + 1e-9 || (Math.abs((x.kg || 0) - (y.kg || 0)) <= 1e-9 && (x.reps || 0) > (y.reps || 0));
+function meilleuresParSerie(exId, avant, sauf) {
+  const top = [];
+  for (const e of A.parEx[exId] || []) {
+    if (e.s.id === sauf || e.date >= avant) continue;
+    e.series.forEach((x, j) => { if (!top[j] || mieuxQue(x, top[j])) top[j] = x; });
+  }
+  return top.length ? top : null;
+}
 function meilleursAvant(exId, avant, sauf) {
   let m = null;
   for (const e of A.parEx[exId] || []) {
@@ -637,7 +649,7 @@ function bienvenue() {
     el("ol", { class: "etapes" },
       el("li", {}, el("span", { class: "n" }, "1"), el("span", {}, el("b", {}, "Crée ta séance type"), " : ses exercices, le nombre de séries et le temps de repos.")),
       el("li", {}, el("span", { class: "n" }, "2"), el("span", {}, el("b", {}, "Chaque jour, « Nouvelle séance »"), " : choisis-la, il ne reste qu'à noter le poids et les reps.")),
-      el("li", {}, el("span", { class: "n" }, "3"), el("span", {}, el("b", {}, "Bats la dernière fois"), " : tes chiffres d'avant sont en transparence. ",
+      el("li", {}, el("span", { class: "n" }, "3"), el("span", {}, el("b", {}, "Bats la dernière fois"), " : ta meilleure série est en transparence. ",
         el("b", { class: "vert" }, "Vert"), " quand tu progresses, ", el("b", { class: "rouge" }, "rouge"), " quand tu fais moins."))),
     el("button", { class: "bouton principal", onclick: () => { ouvrirChoix(); editerModele(null); } }, icone("plus"), "Créer ma première séance"));
 }
@@ -958,14 +970,16 @@ function refsDe(exId) {
   if (!L.refs[exId]) {
     const avant = L.mode === "direct" ? "9999" : L.s.debut;
     const p = precedente(exId, avant, L.s.id);
-    L.refs[exId] = { prev: p ? p.series : null, date: p ? p.date : null, meilleurs: meilleursAvant(exId, avant, L.s.id) };
+    L.refs[exId] = { prev: p ? p.series : null, date: p ? p.date : null, meilleurs: meilleursAvant(exId, avant, L.s.id),
+      top: meilleuresParSerie(exId, avant, L.s.id) };
   }
   return L.refs[exId];
 }
 const refDe = (exId, j) => refDans(refsDe(exId).prev, j);
-// Ce qui s'affiche en transparence : la même série la dernière fois, sinon la série d'avant aujourd'hui.
+// Ce qui s'affiche en transparence : ta meilleure série à ce rang (toutes séances confondues),
+// sinon la série d'avant aujourd'hui.
 function fantomeDe(it, j) {
-  const r = refDe(it.ex, j);
+  const r = refDans(refsDe(it.ex).top, j);
   if (r) return { kg: r.kg, reps: r.reps, sec: r.sec };
   for (let k = j - 1; k >= 0; k--) {
     const x = it.series[k];
@@ -1115,7 +1129,7 @@ function cellule(i, j, champ, x, f, verdict, a) {
   const dit = val != null ? (champ === "kg" ? (val === 0 ? "poids du corps" : fmtKg(val) + " kg") : texteValeur(champ, val)) : null;
   return el("button", {
     class: `cellule ${champ}${actif ? " actif" : ""}${couleur}`, "data-champ": champ,
-    "aria-label": `${NOMS_CHAMPS[champ]}, série ${j + 1}${dit != null ? ` : ${dit}` : f ? `, la dernière fois ${texteFantome(champ, f)}` : ""}`,
+    "aria-label": `${NOMS_CHAMPS[champ]}, série ${j + 1}${dit != null ? ` : ${dit}` : f ? `, ton record ${texteFantome(champ, f)}` : ""}`,
     onclick: () => ouvrirCellule(i, j, champ),
   }, contenu);
 }
@@ -1294,7 +1308,7 @@ function suivant() {
   if (k < it.series.length) ouvrirCellule(a.i, k, premierChamp(it)); else fermerPave();
 }
 
-// Bouton ✓ : sans rien taper, on refait la même chose que la dernière fois.
+// Bouton ✓ : sans rien taper, on refait sa meilleure série à ce rang.
 function basculerSerie(i, j) {
   Sons.debloquer();
   const it = L.s.items[i], x = it.series[j];
@@ -1480,9 +1494,9 @@ function tourChrono() {
       etincelles($("chrono-temps"), "#3ddc84");
     }
     ecrireChrono("chrono-temps", fmtTemps(s));
-    ecrireChrono("chrono-etat", C.battu ? "Dernière fois battue" : "Tiens bon");
-    ecrireChrono("chrono-cible", !C.cible ? "Touche Stop quand tu lâches" : C.battu ? `+${fmtTemps(s - C.cible)} sur la dernière fois` : `À battre : ${fmtTemps(C.cible)}`);
-    // L'anneau se remplit jusqu'à la dernière fois ; sans repère, il fait un tour par minute.
+    ecrireChrono("chrono-etat", C.battu ? "Record battu" : "Tiens bon");
+    ecrireChrono("chrono-cible", !C.cible ? "Touche Stop quand tu lâches" : C.battu ? `+${fmtTemps(s - C.cible)} sur ton record` : `À battre : ${fmtTemps(C.cible)}`);
+    // L'anneau se remplit jusqu'au record ; sans repère, il fait un tour par minute.
     const part = C.cible ? Math.min(1, ms / (C.cible * 1000)) : (ms % 60000) / 60000;
     arc.style.strokeDashoffset = TOUR_CHRONO * (1 - part);
   }
@@ -2361,7 +2375,7 @@ function rendreReglages() {
       lien("importer", "Importer", "Recharger un fichier exporté", () => $("fichier").click())),
     el("p", { class: "titre-section" }, "Les couleurs de la séance"),
     el("div", { class: "bloc legende" },
-      el("div", {}, el("span", { class: "echantillon", style: "color:var(--fantome)" }, "8"), el("span", {}, el("b", {}, "En transparence"), " : ce que tu as fait la dernière fois. Touche ✓ sans rien taper pour refaire pareil.")),
+      el("div", {}, el("span", { class: "echantillon", style: "color:var(--fantome)" }, "8"), el("span", {}, el("b", {}, "En transparence"), " : ta meilleure série à ce rang, toutes séances confondues. Touche ✓ sans rien taper pour la refaire.")),
       el("div", {}, el("span", { class: "echantillon vert" }, "9"), el("span", {}, el("b", {}, "Vert"), " : plus lourd que la dernière fois, plus de reps au même poids, ou tenu plus longtemps.")),
       el("div", {}, el("span", { class: "echantillon rouge" }, "7"), el("span", {}, el("b", {}, "Rouge"), " : plus léger, moins de reps au même poids, ou tenu moins longtemps.")),
       el("div", {}, el("span", { class: "echantillon" }, "8"), el("span", {}, el("b", {}, "Normal"), " : pareil que la dernière fois.")),
