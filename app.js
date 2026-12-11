@@ -43,6 +43,11 @@ const COMPTES = [
 ];
 const CPT = Object.fromEntries(COMPTES.map((c) => [c.id, c]));
 
+// ETF suivi en direct : toutes les actions de Frank sont cet ETF.
+const ETF = { isin: "FR0011871128", nom: "Amundi PEA S&P 500 UCITS ETF Acc", court: "Amundi PEA S&P 500", symbole: "PSP5" };
+// Cours mis à jour par une GitHub Action (branche « cours » du dépôt), lisible depuis l'appli (CORS ouvert).
+const URL_COURS = "https://raw.githubusercontent.com/AmbroiseGH/budget/cours/cours.json";
+
 /* =========================================================
    Stockage (uniquement sur l'appareil)
    ========================================================= */
@@ -70,9 +75,14 @@ function normaliser(d) {
       livretJeune: { solde: Number(c.livretJeune && c.livretJeune.solde) || 0 },
       pea: {
         especes: Number(c.pea && c.pea.especes) || 0,
-        lignes: Array.isArray(c.pea && c.pea.lignes) ? c.pea.lignes : [],
+        // Lignes sans « isin » (créées avant le suivi en direct) : c'est l'ETF Amundi PEA S&P 500.
+        // isin: null = cours saisi à la main.
+        lignes: (Array.isArray(c.pea && c.pea.lignes) ? c.pea.lignes : [])
+          .map((l) => (l && typeof l === "object" && !("isin" in l) ? { ...l, isin: ETF.isin } : l)),
       },
     },
+    // Dernier cours connu de chaque titre suivi : { ISIN: { prix, date, recu } } (sert hors ligne).
+    marche: d.marche && typeof d.marche === "object" ? d.marche : {},
   };
 }
 
@@ -176,7 +186,9 @@ function toast(texte, couleur = "var(--revenu)") {
    Comptes : valeurs et mouvements d'argent
    ========================================================= */
 
-const valeurLigne = (l) => l.quantite * (l.cours || l.pru);
+const enDirect = (l) => !!(l.isin && donnees.marche[l.isin] && donnees.marche[l.isin].prix > 0);
+const coursLigne = (l) => (enDirect(l) ? donnees.marche[l.isin].prix : l.cours || l.pru);
+const valeurLigne = (l) => l.quantite * coursLigne(l);
 const investiLigne = (l) => l.quantite * l.pru;
 function valeurCompte(id) {
   const c = donnees.comptes[id];
@@ -489,6 +501,7 @@ function construirePEA() {
   return [
     el("h3", {}, "📈 PEA"),
     el("p", { class: "sous" }, `Valeur totale ${euros(valeurCompte("pea"))}`),
+    infoCours(),
     el("div", { class: "resume-pea" },
       el("div", {}, el("small", {}, "Titres"), el("b", {}, eurosRond(valeurTitres))),
       el("div", {}, el("small", {}, "Investi"), el("b", {}, eurosRond(investi))),
@@ -501,7 +514,7 @@ function construirePEA() {
       ? p.lignes.map((l) => {
         const val = valeurLigne(l), ecart = val - investiLigne(l);
         return el("button", { class: "ligne-pea", onclick: () => { ligneEnEdition = l.id; rafraichirFeuille(); } },
-          el("div", { class: "infos" }, el("b", {}, l.nom), el("span", {}, `${fmtNombre.format(l.quantite)} × ${euros(l.cours || l.pru)}`)),
+          el("div", { class: "infos" }, el("b", {}, l.nom), el("span", {}, `${fmtNombre.format(l.quantite)} × ${euros(coursLigne(l))}${enDirect(l) ? " · en direct" : ""}`)),
           el("div", { class: "droite" }, el("b", {}, euros(val)),
             el("span", { class: ecart >= 0 ? "pos" : "neg" }, `${eurosSigne(ecart)} · ${fmtPct1.format(investiLigne(l) ? ecart / investiLigne(l) : 0)}`)));
       })
@@ -511,12 +524,29 @@ function construirePEA() {
   ];
 }
 
+// Ligne d'info : cours de l'ETF et heure de cotation.
+function infoCours() {
+  const m = donnees.marche[ETF.isin];
+  if (!donnees.comptes.pea.lignes.some((l) => l.isin === ETF.isin)) return null;
+  if (!m) return el("p", { class: "info-cours" }, el("i", { class: "point attente" }), `${ETF.court} : cours en attente de connexion…`);
+  const d = new Date(m.date);
+  const jour = d.toDateString() === new Date().toDateString()
+    ? `aujourd'hui à ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`
+    : `le ${d.toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`;
+  return el("p", { class: "info-cours" }, el("i", { class: "point" }),
+    el("span", {}, el("b", {}, `${ETF.court} ${euros(m.prix)}`), ` · mis à jour ${jour}`));
+}
+
 function formulaireAchat() {
   const p = donnees.comptes.pea;
   const nom = el("input", { class: "champ", type: "text", placeholder: "ex. ETF MSCI World", autocomplete: "off", list: "titres-pea" });
   const quantite = champNombre({ valeur: 0, decimales: 4 });
   const prix = champNombre({ valeur: 0, decimales: 4 });
   const caseEspeces = el("input", { type: "checkbox", checked: p.especes > 0 });
+  const caseEtf = el("input", { type: "checkbox", checked: true });
+  nom.value = p.lignes.find((l) => l.isin === ETF.isin)?.nom || ETF.court;
+  const prixMarche = donnees.marche[ETF.isin];
+  if (prixMarche) prix.value = texteSaisie(prixMarche.prix);
   const total = el("p", { class: "aide" }, "");
   const majTotal = () => {
     const t = (lireNombre(quantite.value, 4) || 0) * (lireNombre(prix.value, 4) || 0);
@@ -537,7 +567,7 @@ function formulaireAchat() {
       existante.quantite = qTotale;
       existante.cours = pu;
     } else {
-      p.lignes.push({ id: nouvelId(), nom: n, quantite: q, pru: pu, cours: pu });
+      p.lignes.push({ id: nouvelId(), nom: n, quantite: q, pru: pu, cours: pu, isin: caseEtf.checked ? ETF.isin : null });
     }
     if (caseEspeces.checked) p.especes = Math.max(0, arrondi(p.especes - q * pu));
     sauver();
@@ -556,8 +586,8 @@ function formulaireAchat() {
       el("div", { class: "deux" },
         el("label", {}, "Nombre d'actions", quantite),
         el("label", {}, "Prix unitaire (€)", prix)),
-      el("label", { style: "display:flex;align-items:center;gap:10px;color:var(--texte);font-weight:600;font-size:14px" },
-        caseEspeces, `Payé avec les espèces du PEA (${euros(p.especes)})`),
+      el("label", { class: "case" }, caseEtf, `C'est l'${ETF.nom} (cours en direct)`),
+      el("label", { class: "case" }, caseEspeces, `Payé avec les espèces du PEA (${euros(p.especes)})`),
       total,
       el("button", { class: "principal", onclick: valider }, "Ajouter l'achat"),
       el("button", { class: "secondaire", onclick: () => { ligneEnEdition = null; rafraichirFeuille(); } }, "Annuler")),
@@ -571,12 +601,20 @@ function formulaireLigne(l) {
   nom.value = l.nom;
   const quantite = champNombre({ valeur: l.quantite, decimales: 4 });
   const pru = champNombre({ valeur: arrondi(l.pru), decimales: 4 });
-  const cours = champNombre({ valeur: l.cours || l.pru, decimales: 4 });
+  const cours = champNombre({ valeur: coursLigne(l), decimales: 4 });
+  const caseEtf = el("input", { type: "checkbox", checked: l.isin === ETF.isin });
+  const majCours = () => {
+    const direct = caseEtf.checked && donnees.marche[ETF.isin];
+    cours.disabled = !!direct;
+    if (direct) cours.value = texteSaisie(direct.prix);
+  };
+  caseEtf.addEventListener("change", majCours);
+  majCours();
 
   const valider = () => {
     const q = lireNombre(quantite.value, 4), pr = lireNombre(pru.value, 4), co = lireNombre(cours.value, 4);
     if (!nom.value.trim() || !q || !pr) { toast("Nom, nombre d'actions et prix d'achat requis", "var(--depense)"); return; }
-    Object.assign(l, { nom: nom.value.trim(), quantite: q, pru: pr, cours: co || pr });
+    Object.assign(l, { nom: nom.value.trim(), quantite: q, pru: pr, cours: co || pr, isin: caseEtf.checked ? ETF.isin : null });
     sauver(); ligneEnEdition = null; rafraichirFeuille(); afficherComptes();
     toast(`${l.nom} mis à jour`, CPT.pea.c);
   };
@@ -588,13 +626,14 @@ function formulaireLigne(l) {
 
   return [
     el("h3", {}, l.nom),
-    el("p", { class: "sous" }, "Mets à jour le cours pour suivre ta plus-value."),
+    el("p", { class: "sous" }, l.isin === ETF.isin ? "Le cours se met à jour tout seul." : "Mets à jour le cours pour suivre ta plus-value."),
     el("div", { class: "form" },
       el("label", {}, "Nom", nom),
       el("label", {}, "Nombre d'actions", quantite),
       el("div", { class: "deux" },
         el("label", {}, "Prix d'achat moyen (€)", pru),
         el("label", {}, "Cours actuel (€)", cours)),
+      el("label", { class: "case" }, caseEtf, `${ETF.nom} : cours en direct`),
       el("button", { class: "principal", onclick: valider }, "Enregistrer"),
       el("button", { class: "secondaire", onclick: () => { ligneEnEdition = null; rafraichirFeuille(); } }, "Retour"),
       el("button", { class: "danger", onclick: supprimerLigne }, "Retirer cette ligne")),
@@ -945,7 +984,7 @@ function formulaireEpargne(m) {
     el("p", { class: "sous" }, `Enregistré le ${dateCourte(m.date)}. Le solde des comptes est corrigé automatiquement.`),
     el("div", { class: "form" },
       el("label", {}, "Montant (€)", montant),
-      el("label", {}, m.retrait ? "Retiré de" : "Placé sur", zoneCompte),
+      el("div", { class: "etiquette-champ" }, m.retrait ? "Retiré de" : "Placé sur", zoneCompte),
       m.estRevenu ? el("p", { class: "aide", style: "margin:0" }, "Choisis « Compte courant » si ce revenu n'aurait pas dû compter comme épargne.") : null,
       el("button", { class: "principal", onclick: valider }, "Enregistrer"),
       el("button", { class: "secondaire", onclick: () => { editionEpargne = null; rafraichirFeuille(); } }, "Retour"),
@@ -980,7 +1019,7 @@ function formulaireVirement() {
     el("p", { class: "sous" }, "Pour de l'argent mis de côté ce mois-ci depuis ton compte courant. Il ne compte pas comme un nouveau revenu."),
     el("div", { class: "form" },
       el("label", {}, "Montant (€)", montant),
-      el("label", {}, "Placé sur", zoneCompte),
+      el("div", { class: "etiquette-champ" }, "Placé sur", zoneCompte),
       el("button", { class: "principal", onclick: valider }, "Ajouter"),
       el("button", { class: "secondaire", onclick: () => { editionEpargne = null; rafraichirFeuille(); } }, "Retour")),
   ];
@@ -1355,7 +1394,35 @@ afficherChips();
 ajusterLargeur(champMontant);
 toutAfficher();
 
-document.addEventListener("visibilitychange", () => { if (!document.hidden) toutAfficher(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { toutAfficher(); chargerCours(); } });
+
+/* =========================================================
+   Cours en direct de l'ETF (dernier cours gardé pour le hors-ligne)
+   ========================================================= */
+
+let dernierAppelCours = 0;
+async function chargerCours(force = false) {
+  if (!force && Date.now() - dernierAppelCours < 5 * 60 * 1000) return;
+  dernierAppelCours = Date.now();
+  try {
+    const rep = await fetch(`${URL_COURS}?t=${Math.floor(Date.now() / 60000)}`, { cache: "no-store" });
+    if (!rep.ok) return;
+    const json = await rep.json();
+    const info = json && json[ETF.isin];
+    const prix = Number(info && info.prix);
+    if (!(prix > 0 && prix < 100000)) return;
+    const ancien = donnees.marche[ETF.isin];
+    // On ne remplace jamais un cours par un cours plus ancien.
+    if (ancien && ancien.date && info.date && info.date < ancien.date) return;
+    donnees.marche[ETF.isin] = { prix, date: info.date || new Date().toISOString(), recu: new Date().toISOString() };
+    sauver();
+    if (ancien && ancien.prix === prix) return;
+    toutAfficher();
+    const panneau = $("feuille-panneau");
+    if (construireFeuille === construirePEA && !ligneEnEdition && !panneau.contains(document.activeElement)) rafraichirFeuille();
+  } catch (e) { /* hors ligne : on garde le dernier cours connu */ }
+}
+chargerCours(true);
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
