@@ -534,7 +534,7 @@ function infoCours() {
     ? `aujourd'hui à ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`
     : `le ${d.toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`;
   return el("p", { class: "info-cours" }, el("i", { class: "point" }),
-    el("span", {}, el("b", {}, `${ETF.court} ${euros(m.prix)}`), ` · cours ${jour}`));
+    el("span", {}, el("b", {}, `${ETF.court} ${euros(m.prix)}`), ` · mis à jour ${jour}`));
 }
 
 function formulaireAchat() {
