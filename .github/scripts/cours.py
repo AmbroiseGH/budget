@@ -69,12 +69,13 @@ def boursorama():
         return None
 
 
+# Sources intrajournalières d'abord ; justETF (cours de la veille) en secours.
 resultat = None
-for source in (justetf, boursorama, euronext, yahoo):
-    resultat = source()
-    if resultat and 5 < resultat[0] < 1000:
-        break
-    resultat = None
+for source in (boursorama, euronext, yahoo, justetf):
+    r = source()
+    print(f"{source.__name__} : {r}", file=sys.stderr)
+    if r and 5 < r[0] < 1000 and not resultat:
+        resultat = r
 if not resultat:
     sys.exit("Aucune source n'a répondu")
 prix, quand, source = resultat
