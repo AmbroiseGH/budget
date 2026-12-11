@@ -40,7 +40,41 @@ def euronext():
         return None
 
 
-resultat = yahoo() or euronext()
+def nombre(t):
+    return float(t.replace("\u202f", "").replace("\xa0", "").replace(" ", "").replace(",", "."))
+
+
+def justetf():
+    try:
+        d = json.loads(lire(f"https://www.justetf.com/api/etfs/{ISIN}/quote?locale=fr&currency=EUR&isin={ISIN}"))
+        prix = float(d["latestQuote"]["raw"])
+        quand = d.get("latestQuoteDate")
+        quand = datetime.fromisoformat(quand).replace(tzinfo=timezone.utc) if quand else datetime.now(timezone.utc)
+        return prix, quand, "justETF"
+    except Exception as e:
+        print(f"justETF : {e}", file=sys.stderr)
+        return None
+
+
+def boursorama():
+    try:
+        html = lire("https://www.boursorama.com/bourse/trackers/cours/1rTPSP5/")
+        m = re.search(r'c-instrument--last"[^>]*>\s*([\d\s.,\u202f\xa0]+)<', html)
+        if not m:
+            print("Boursorama : prix introuvable", file=sys.stderr)
+            return None
+        return nombre(m.group(1)), datetime.now(timezone.utc), "Boursorama"
+    except Exception as e:
+        print(f"Boursorama : {e}", file=sys.stderr)
+        return None
+
+
+resultat = None
+for source in (justetf, boursorama, euronext, yahoo):
+    resultat = source()
+    if resultat and 5 < resultat[0] < 1000:
+        break
+    resultat = None
 if not resultat:
     sys.exit("Aucune source n'a répondu")
 prix, quand, source = resultat
