@@ -191,6 +191,11 @@ h1, h2, h3, p { margin: 0; }
 .ligne-corps:active .case { transform: scale(.88); }
 .ligne.pop .case { animation: pop .42s var(--ressort); }
 @keyframes pop { 0% { transform: scale(.6); } 60% { transform: scale(1.2); } 100% { transform: scale(1); } }
+.bonus { margin-top: 18px; }
+.bonus-tete { display: flex; align-items: baseline; gap: 8px; margin: 0 4px 0; font-size: 13px; font-weight: 600; color: var(--pale); }
+.bonus-tete b { color: var(--lavande); font-size: 14px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; }
+.ligne-bonus { border-style: dashed; border-color: rgba(200, 178, 252, .28); }
+.ligne-bonus.fait { border-style: solid; }
 .hors { display: flex; flex-direction: column; gap: 6px; margin: 14px 4px 0; font-size: 13px; font-weight: 600; color: var(--pale); line-height: 1.5; }
 .hors b { color: var(--doux); font-weight: 700; }
 

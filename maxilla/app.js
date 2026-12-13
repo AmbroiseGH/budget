@@ -23,7 +23,9 @@ const JALONS = [
 
 const $ = (id) => document.getElementById(id);
 const reduit = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const EX = Object.fromEntries(EXERCICES.map((e) => [e.id, e]));
+// Les exercices du défi et les bonus (à cocher n'importe quel jour, hors défi).
+const EX = Object.fromEntries([...EXERCICES, ...BONUS].map((e) => [e.id, e]));
+const estBonus = (id) => BONUS.some((b) => b.id === id);
 const nombre = new Intl.NumberFormat("fr-FR");
 const majuscule = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const pluriel = (n, mot, mots = mot + "s") => `${nombre.format(n)} ${n > 1 ? mots : mot}`;
@@ -168,9 +170,10 @@ function totalTexte(e, total) {
     const m = Math.floor(total / 60), s = total % 60;
     return `${m} min${s ? ` ${deux(s)} s` : ""} de contraction`;
   }
-  if (total < 60) return `${total} min de cardio`;
+  const de = u.de || "de cardio";
+  if (total < 60) return `${total} min ${de}`;
   const h = Math.floor(total / 60), m = total % 60;
-  return `${h} h${m ? ` ${deux(m)}` : ""} de cardio`;
+  return `${h} h${m ? ` ${deux(m)}` : ""} ${de}`;
 }
 
 /* =========================================================
@@ -187,8 +190,8 @@ function analyser() {
 
   const J = {};
   let chaine = 0, record = 0, parfaits = 0, coches = 0, derniereCasse = null;
-  const seances = Object.fromEntries(EXERCICES.map((e) => [e.id, 0]));
-  const volumes = Object.fromEntries(EXERCICES.map((e) => [e.id, 0])); // répétitions, secondes ou minutes
+  const seances = Object.fromEntries(Object.keys(EX).map((id) => [id, 0]));
+  const volumes = Object.fromEntries(Object.keys(EX).map((id) => [id, 0])); // répétitions, secondes ou minutes
   for (let k = debut; k <= t; k = decaler(k, 1)) {
     const ex = donnees.jours[k]?.ex || [];
     const du = dus(k);
@@ -371,6 +374,9 @@ function rendreJour() {
 
   const du = dus(jourVu);
   $("liste").replaceChildren(...du.map((e) => ligneEx(e, jourVu)));
+  $("bonus").replaceChildren(
+    el("p", { class: "bonus-tete" }, el("b", {}, "Bonus"), el("span", {}, "n'importe quel jour · hors défi")),
+    ...BONUS.map((e) => ligneEx(e, jourVu)));
   const groupes = new Map(); // mêmes jours : « MPR et Hard mewing (en semaine) »
   for (const e of EXERCICES.filter((x) => !du.includes(x))) {
     const j = joursTexte(planDu(jourVu)[e.id]).toLowerCase();
@@ -431,7 +437,7 @@ function illustration(D) {
 
 function ligneEx(e, k) {
   const f = fait(e.id, k), presc = doseDu(e, k).presc;
-  return el("div", { class: "ligne" + (f ? " fait" : ""), "data-id": e.id },
+  return el("div", { class: "ligne" + (f ? " fait" : "") + (estBonus(e.id) ? " ligne-bonus" : ""), "data-id": e.id },
     el("button", { class: "ligne-ico", "aria-label": `${e.nom} : comment faire`, onclick: () => ouvrirFiche(e.id), html: ico(e.icone) }),
     el("button", { class: "ligne-corps", role: "checkbox", "aria-checked": f ? "true" : "false", "aria-label": `${e.nom}, ${presc}`, onclick: () => basculer(e.id, k) },
       el("span", { class: "ligne-txt" }, el("b", {}, e.nom), el("small", {}, presc)),
@@ -497,7 +503,7 @@ function ouvrirFiche(id) {
       el("div", {}, el("h2", {}, e.nom), el("p", { class: "fiche-long" }, e.long))),
     el("div", { class: "pastilles" },
       el("span", { class: "pastille forte" }, doseDu(e, t).presc),
-      el("span", { class: "pastille" }, joursTexte(planDu(t)[id]))),
+      el("span", { class: "pastille" }, estBonus(id) ? "N'importe quel jour · bonus" : joursTexte(planDu(t)[id]))),
     el("button", { class: "bouton-lavande", onclick: () => { fermerFeuille(); setTimeout(() => basculer(id, k), 280); } },
       el("span", {}, f ? `Décocher${lib}` : `Marquer comme fait${lib}`)),
     el("h3", {}, "Comment faire"),
@@ -505,6 +511,7 @@ function ouvrirFiche(id) {
     el("h3", {}, "Pourquoi"),
     ...e.pourquoi.map((x) => el("p", { class: "fiche-p" }, x)),
     e.attention ? el("div", { class: "attention" }, el("b", {}, "Attention"), el("p", {}, e.attention)) : null,
+    estBonus(id) ? el("p", { class: "fiche-note" }, "Bonus : il ne compte pas pour le défi, ta série et ta journée parfaite n'en dépendent pas.") : null,
     el("p", { class: "fiche-note" }, `Depuis le début : ${pluriel(A.seances[id], "séance")} · ${totalTexte(e, A.volumes[id])}.`),
   ], { classe: "fiche" });
 }
@@ -795,7 +802,11 @@ function carteProgramme() {
     el("div", { class: "prog-liste" }, ...EXERCICES.map((e) => el("button", { class: "prog-ligne", onclick: () => ouvrirFiche(e.id) },
       el("span", { class: "tuile-ico", html: ico(e.icone) }),
       el("span", { class: "prog-txt" }, el("b", {}, e.nom), el("small", {}, joursTexte(planDu(t)[e.id]))),
-      el("span", { class: "prog-presc" }, doseDu(e, t).presc)))));
+      el("span", { class: "prog-presc" }, doseDu(e, t).presc))),
+      ...BONUS.map((e) => el("button", { class: "prog-ligne", onclick: () => ouvrirFiche(e.id) },
+        el("span", { class: "tuile-ico", html: ico(e.icone) }),
+        el("span", { class: "prog-txt" }, el("b", {}, e.nom), el("small", {}, "Bonus · n'importe quel jour")),
+        el("span", { class: "prog-presc" }, e.presc)))));
 }
 
 function carteRegles() {
@@ -996,7 +1007,7 @@ function carteCalendrier() {
 function carteExercices() {
   return el("section", { class: "carte" },
     el("div", { class: "carte-tete" }, el("h2", {}, "Exercices"), el("span", { class: "doux-petit" }, "depuis le début")),
-    el("div", { class: "prog-liste" }, ...EXERCICES.map((e) => {
+    el("div", { class: "prog-liste" }, ...[...EXERCICES, ...BONUS].map((e) => {
       const n = A.seances[e.id];
       return el("button", { class: "prog-ligne", onclick: () => ouvrirFiche(e.id) },
         el("span", { class: "tuile-ico", html: ico(e.icone) }),

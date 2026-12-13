@@ -81,6 +81,27 @@ const EXERCICES = [
   },
 ];
 
+/* ---------- Les bonus ----------
+   À cocher n'importe quel jour, week-end compris. Ils ne comptent pas pour le défi :
+   ni la journée parfaite, ni la série, ni la courbe ne dépendent d'eux. */
+const BONUS = [
+  {
+    id: "mastic", icone: "machoire", nom: "Mastic gum", long: "Mâcher de la gomme mastic, des deux côtés",
+    presc: "20 min", unite: { par: 20, mot: "minute", duree: true, de: "de mastication" },
+    pourquoi: [
+      "La gomme mastic est bien plus dure qu'un chewing-gum classique : la mâcher fait travailler les masséters, les muscles qui dessinent l'angle de la mâchoire.",
+      "Mâchée des deux côtés à parts égales, elle muscle la mâchoire de façon bilatérale et symétrique.",
+    ],
+    etapes: [
+      "Tête et buste bien droits, la langue au palais entre deux mastications.",
+      "Mâche 20 minutes en tout.",
+      "Change de côté régulièrement, par exemple toutes les minutes, pour que les deux masséters travaillent autant.",
+      "Coche quand tes 20 minutes sont faites.",
+    ],
+    attention: "Si la mâchoire fait mal, craque ou se bloque, arrête et raccourcis la séance : l'ATM (l'articulation de la mâchoire) se ménage.",
+  },
+];
+
 /* ---------- Le programme ----------
    Pour changer de programme plus tard, ajoute une entrée avec sa date de départ :
    les jours passés gardent le programme qu'ils avaient, la courbe ne bouge pas après coup.
@@ -134,6 +155,7 @@ const FUN_FACTS = [
       { titre: "Mastication alternée", texte: "Mâcher toujours du même côté fait travailler un côté de la mâchoire plus que l'autre. Alterne les deux côtés.", court: "Mâcher toujours du même côté muscle un côté de la mâchoire plus que l'autre." },
       { titre: "Aliments durs", texte: "Des aliments durs, mâchés longtemps, font travailler les masséters, les muscles de la mâchoire.", court: "Les aliments durs, mâchés longtemps, font travailler les masséters." },
       { titre: "Dormir sur le dos", texte: "Sur le ventre ou toujours du même côté, la même joue est écrasée des heures chaque nuit. Sur le dos, ton visage reste libre.", court: "Sur le dos, ton visage n'est pas écrasé contre l'oreiller pendant des heures." },
+      { titre: "Tête et buste droits", texte: "Garde toujours la tête et le buste bien droits. Dès que tu t'avachis ou que la tête part vers l'avant, la mâchoire disparaît dans le cou.", court: "Toujours la tête et le buste bien droits, sinon la mâchoire disparaît dans le cou." },
       { titre: "Posture", texte: "Une tête projetée vers l'avant efface le menton. Aligne la tête sur le cou : les oreilles au-dessus des épaules.", court: "Une tête projetée vers l'avant efface le menton : oreilles au-dessus des épaules." },
     ],
   },
