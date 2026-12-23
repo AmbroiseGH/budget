@@ -2593,8 +2593,21 @@ function demarrerApp() {
   allerA("accueil");
   // Séance commencée il y a moins de 6 heures : on y retourne directement.
   if (donnees.enCours && Date.now() - new Date(donnees.enCours.debut) < 6 * 3600 * 1000) ouvrirLogger();
+  else montrerBienvenue();
 
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+
+/* Petit mot du coach, montré une seule fois (au premier lancement). */
+const CLE_BIENVENUE = "muscu.mot-du-coach";
+function montrerBienvenue() {
+  try { if (localStorage.getItem(CLE_BIENVENUE)) return; localStorage.setItem(CLE_BIENVENUE, new Date().toISOString()); } catch (e) { return; }
+  Feuille.ouvrir(() => [
+    tete("Un mot du coach"),
+    el("p", { class: "aide", style: "font-size:17px;line-height:1.5;padding:4px 4px 8px" },
+      "Salut Lucas, j'espère que l'appli te plaira, sache qu'à partir de 2027 le coach ne prend plus les étudiants qui ne se supplémentent plus en whey. Joyeuses fêtes !"),
+    el("div", { class: "f-pied" }, el("button", { class: "bouton principal", onclick: () => Feuille.fermer() }, "C'est parti")),
+  ]);
 }
 
 demarrerApp();

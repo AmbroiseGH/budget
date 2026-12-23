@@ -6,7 +6,7 @@ Un carnet de musculation : tes séances types, les charges et répétitions de c
 
 Pour l'installer sur l'iPhone : ouvre le lien dans **Safari**, touche **Partager**, puis **Sur l'écran d'accueil**. Sur Android : menu de Chrome, **Installer l'application**.
 
-L'app démarre vide : tu crées tes exercices et tes séances types toi-même.
+L'app démarre vide : tu crées tes exercices et tes séances types toi-même. Au tout premier lancement, un petit mot du coach s'affiche une fois (la clé `muscu.mot-du-coach` retient qu'il a été vu).
 
 ## Chaque jour
 
