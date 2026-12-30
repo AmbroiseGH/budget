@@ -132,6 +132,7 @@ function neuf() {
     modeles: [],        // séances types : { id, nom, items: [{ ex, series, repos }] }
     seances: [],        // séances terminées : { id, modele, nom, debut, fin, items: [{ ex, repos, series: [{ kg, reps } ou { sec }] }] }
     enCours: null,      // séance commencée : mêmes champs, séries { kg, reps, fait }, + repos { fin, duree }
+    pesees: [],         // poids du corps : { id, date (ISO), kg }
     reglages: { objectif: 3, pas: 2.5, sons: true, ecran: true },
   };
 }
@@ -173,6 +174,8 @@ function completer(d) {
   }));
   d.seances = tableau(d.seances).filter((s) => s && s.id && s.debut).map(seanceOk);
   d.enCours = d.enCours && d.enCours.id && d.enCours.debut ? seanceOk(d.enCours) : null;
+  d.pesees = tableau(d.pesees).filter((p) => p && p.id && nb(p.kg) > 0 && !isNaN(new Date(p.date)))
+    .sort((a, b) => new Date(a.date) - new Date(b.date));
   if (!d.version) d.version = 1;
   return d;
 }
@@ -2100,6 +2103,7 @@ const METRIQUES = {
   total: { nom: "Reps totales", unite: "reps", legende: "Toutes tes répétitions de la séance", fmt: (v) => nombre.format(v) },
   temps: { nom: "Temps max", unite: "", legende: "Ta série tenue le plus longtemps", fmt: fmtTemps },
   cumul: { nom: "Temps total", unite: "", legende: "Tout le temps tenu sur la séance, séries additionnées", fmt: fmtTemps },
+  poids: { nom: "Poids", unite: "kg", legende: "", fmt: (v) => nombre1.format(v), neutre: true },
 };
 let metriqueVue = "force";
 
@@ -2120,11 +2124,11 @@ function courbe(l, cle, largeur) {
   const Y = (v) => hautP + (1 - (v - y0) / (y1 - y0)) * (H - hautP - basP);
   const pts = vals.map((v, i) => ({ x: +X(i).toFixed(1), y: +Y(v).toFixed(1) }));
   const hausse = vals[n - 1] > vals[0], baisse = vals[n - 1] < vals[0];
-  const coul = hausse ? "var(--vert-vif)" : baisse ? "var(--rouge)" : "var(--encre)";
+  const coul = M.neutre ? "var(--violet-vif)" : hausse ? "var(--vert-vif)" : baisse ? "var(--rouge)" : "var(--encre)";
   // Points records : chaque séance qui dépasse toutes les précédentes.
   const records = [];
   let mx = -Infinity;
-  vals.forEach((v, i) => { if (i > 0 && v > mx + 1e-9) records.push(i); mx = Math.max(mx, v); });
+  if (!M.neutre) vals.forEach((v, i) => { if (i > 0 && v > mx + 1e-9) records.push(i); mx = Math.max(mx, v); });
   const grille = niveaux.map((v) => {
     const y = Y(v).toFixed(1);
     return `<line class="grille" x1="${gauche}" x2="${W - droite + 6}" y1="${y}" y2="${y}"/><text class="etiq" x="${W}" y="${(+y + 4).toFixed(1)}" text-anchor="end">${M.fmt(v)}</text>`;
@@ -2157,7 +2161,7 @@ function courbe(l, cle, largeur) {
     const p = pts[i], e = l[i];
     repere.setAttribute("x1", p.x); repere.setAttribute("x2", p.x); repere.setAttribute("visibility", "visible");
     bulle.hidden = false;
-    remplir(bulle, el("b", {}, `${M.fmt(vals[i])}${M.unite ? " " + M.unite : ""}`), `${fmtCourt.format(new Date(e.date))} · ${fmtSerie(e.top)}`);
+    remplir(bulle, el("b", {}, `${M.fmt(vals[i])}${M.unite ? " " + M.unite : ""}`), `${fmtCourt.format(new Date(e.date))}${e.top ? " · " + fmtSerie(e.top) : ""}`);
     const px = (p.x / W) * r.width;
     bulle.style.left = `${borne(px, 70, r.width - 70)}px`;
     bulle.style.top = `${(p.y / H) * r.height}px`;
@@ -2309,7 +2313,7 @@ function rendreProgres() {
     el("button", { class: "rond", "aria-label": "Réglages et sauvegarde", onclick: ouvrirReglages }, icone("reglages")));
   const fins = A.fins;
   if (!fins.length) {
-    remplir(v, tete, el("div", { class: "carte vide" }, icone("courbe", "grand"), el("b", {}, "Tes progrès arriveront ici"),
+    remplir(v, tete, ...blocPoids(), el("p", { class: "titre-section" }, "Séances"), el("div", { class: "carte vide" }, icone("courbe", "grand"), el("b", {}, "Tes progrès arriveront ici"),
       el("p", {}, "Termine ta première séance : ta régularité, tes records et ton historique s'afficheront ici.")));
     return;
   }
@@ -2336,11 +2340,121 @@ function rendreProgres() {
       tuile("flamme", String(S.actuelle), `${S.actuelle > 1 ? "semaines" : "semaine"} d'affilée · record ${S.record}`, "flamme-ico"),
       tuile("couronne", String(A.records.length), A.records.length > 1 ? "records battus" : "record battu", "or"),
       tuile("courbe", fmtTonnage(total), "soulevés au total")),
+    ...blocPoids(),
     el("p", { class: "titre-section" }, "12 dernières semaines"),
     graphiqueSemaines(),
     el("p", { class: "titre-section" }, "Historique"),
     ...histo,
     groupes.size > semainesAffichees ? el("button", { class: "bouton plus-ancien", onclick: () => { semainesAffichees += 8; rendreProgres(); } }, "Voir plus ancien") : null);
+}
+
+
+/* =========================================================
+   Poids du corps : une pesée quand on veut, courbe dans Progrès
+   ========================================================= */
+
+const fmtEcart = (d) => `${d > 0 ? "+" : d < 0 ? "−" : "±"}${nombre1.format(Math.abs(Math.round(d * 10) / 10))} kg`;
+const pointsPoids = () => donnees.pesees.map((p) => ({ date: p.date, poids: p.kg }));
+function blocPoids() {
+  const P = donnees.pesees;
+  const bouton = el("button", { class: "bouton principal bouton-pesee", onclick: () => ouvrirPesee() }, icone("plus"), "Noter mon poids");
+  if (!P.length) {
+    return [el("p", { class: "titre-section" }, "Poids"),
+      el("div", { class: "carte poids-carte" },
+        el("p", { class: "aide", style: "margin-bottom:14px" }, "Note ton poids à chaque pesée, quand tu veux : ta courbe de suivi se dessine au fil des semaines."),
+        bouton)];
+  }
+  const der = P[P.length - 1], prem = P[0];
+  const ecart = P.length > 1 ? der.kg - prem.kg : null;
+  const largeur = Math.min(window.innerWidth || 390, 560) - 36 - 32 + 8;
+  return [
+    el("p", { class: "titre-section" }, "Poids",
+      el("button", { onclick: () => Feuille.ouvrir(rendrePesees, { classe: "haut" }) }, P.length > 1 ? `Les ${P.length} pesées` : "Modifier")),
+    el("div", { class: "carte poids-carte" },
+      el("div", { class: "titre-courbe" },
+        el("div", {}, el("div", { class: "gros" }, nombre1.format(der.kg), el("small", {}, "kg")),
+          el("p", { class: "legende-courbe" }, `Dernière pesée : ${quandPesee(der.date)}`)),
+        ecart != null ? el("span", { class: "badge le-pct" }, fmtEcart(ecart)) : null),
+      P.length > 1 ? courbe(pointsPoids(), "poids", largeur)
+        : el("div", { class: "courbe-vide" }, "Ta courbe démarre à la prochaine pesée."),
+      ecart != null ? el("p", { class: "aide centre", style: "margin-top:6px" }, `${fmtEcart(ecart)} depuis ta première pesée, ${fmtJourMois.format(new Date(prem.date))}`) : null,
+      bouton),
+  ];
+}
+function quandPesee(iso) {
+  const j = jourDe(iso), a = aujourdhui();
+  if (j === a) return "aujourd'hui";
+  if (j === decaler(a, -1)) return "hier";
+  return `le ${fmtJourMois.format(new Date(iso))}`;
+}
+function ouvrirPesee(id) {
+  const p = id ? donnees.pesees.find((x) => x.id === id) : null;
+  const etat = { kg: p ? fmtSaisie(p.kg) : "", jour: p ? jourDe(p.date) : aujourdhui() };
+  ouvrirOuEmpiler(() => rendrePesee(id, etat));
+  if (!p) setTimeout(() => document.querySelector(".champ-poids")?.focus(), 380);
+}
+function rendrePesee(id, etat) {
+  const derniere = donnees.pesees[donnees.pesees.length - 1];
+  const champ = el("input", {
+    class: "champ champ-poids", value: etat.kg, inputmode: "decimal", autocomplete: "off", enterkeyhint: "done",
+    placeholder: derniere ? fmtSaisie(derniere.kg) : "Ex. 75,4", "aria-label": "Poids en kilos",
+    oninput: (ev) => { etat.kg = ev.target.value; },
+    onkeydown: (ev) => { if (ev.key === "Enter") { ev.preventDefault(); enregistrerPesee(id, etat); } },
+  });
+  const date = el("input", {
+    class: "champ", type: "date", value: etat.jour, max: aujourdhui(), "aria-label": "Date de la pesée",
+    onchange: (ev) => { etat.jour = ev.target.value || aujourdhui(); },
+  });
+  return [
+    tete(id ? "Modifier la pesée" : "Nouvelle pesée"),
+    el("label", { class: "champ-etiquette" }, "Poids"),
+    el("div", { class: "poids-saisie" }, champ, el("span", {}, "kg")),
+    el("label", { class: "champ-etiquette" }, "Date"), date,
+    el("p", { class: "aide", style: "margin: 12px 4px 0" }, "Pour une courbe fiable, pèse-toi dans les mêmes conditions : le matin, au réveil, avant de manger."),
+    id ? el("button", { class: "bouton danger", style: "margin-top:20px", onclick: () => supprimerPesee(id) }, "Supprimer cette pesée") : null,
+    el("div", { class: "f-pied" }, el("button", { class: "bouton principal", onclick: () => enregistrerPesee(id, etat) }, "Enregistrer")),
+  ];
+}
+function enregistrerPesee(id, etat) {
+  const kg = Math.round(Number(String(etat.kg).replace(",", ".").replace(/\s/g, "")) * 100) / 100;
+  if (!(kg >= 20 && kg <= 400)) { toast("Entre ton poids en kilos, par exemple 75,4", { rouge: true, icone: "!" }); return; }
+  const jour = /^\d{4}-\d{2}-\d{2}$/.test(etat.jour) && etat.jour <= aujourdhui() ? etat.jour : aujourdhui();
+  let p = id ? donnees.pesees.find((x) => x.id === id) : null;
+  // Aujourd'hui : l'heure exacte ; un autre jour : midi (la date ne bouge pas si on ne la change pas).
+  const date = p && jourDe(p.date) === jour ? p.date : jour === aujourdhui() ? new Date().toISOString() : (() => { const d = dateDe(jour); d.setHours(12); return d.toISOString(); })();
+  if (p) { p.kg = kg; p.date = date; } else { p = { id: nouvelId(), date, kg }; donnees.pesees.push(p); }
+  donnees.pesees.sort((a, b) => new Date(a.date) - new Date(b.date));
+  sauver();
+  const i = donnees.pesees.indexOf(p), avant = donnees.pesees[i - 1];
+  if (Feuille.profondeur > 1) Feuille.retour(); else Feuille.fermer();
+  rendre();
+  vibrer(10);
+  toast(id ? "Pesée modifiée" : avant ? `Pesée notée · ${fmtEcart(kg - avant.kg)}` : "Première pesée notée");
+}
+function supprimerPesee(id) {
+  const avant = JSON.stringify(donnees);
+  donnees.pesees = donnees.pesees.filter((x) => x.id !== id);
+  sauver();
+  if (Feuille.profondeur > 1 && donnees.pesees.length) Feuille.retour(); else Feuille.fermer();
+  rendre();
+  toast("Pesée supprimée", { action: "Annuler", surAction: () => restaurerInstantane(avant) });
+}
+function rendrePesees() {
+  const P = donnees.pesees;
+  const lignes = P.map((p, i) => {
+    const d = i > 0 ? p.kg - P[i - 1].kg : null;
+    return el("button", { class: "histo-ex ligne-pesee", onclick: () => ouvrirPesee(p.id) },
+      el("span", { class: "he-date" }, fmtCourt.format(new Date(p.date))),
+      el("b", { class: "lp-kg" }, `${nombre1.format(p.kg)} kg`),
+      d != null ? el("span", { class: "lp-ecart" }, fmtEcart(d)) : el("span", { class: "lp-ecart" }, "1re"),
+      icone("chevron"));
+  }).reverse();
+  return [
+    tete("Tes pesées"),
+    el("p", { class: "f-sous" }, `${pluriel(P.length, "pesée")} · touche une ligne pour la modifier`),
+    el("div", { class: "carte" }, ...lignes),
+    el("div", { class: "f-pied" }, el("button", { class: "bouton principal", onclick: () => ouvrirPesee() }, icone("plus"), "Nouvelle pesée")),
+  ];
 }
 
 /* =========================================================
