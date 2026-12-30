@@ -791,3 +791,16 @@ body.bloque .toast.visible { transform: translate(-50%, 0); }
   .repos-boutons button { padding: 0 8px; }
   .chrono-temps { font-size: 70px; }
 }
+
+/* ---------- Poids (onglet Progrès) ---------- */
+.poids-carte { padding: 18px 16px 16px; }
+.poids-carte .cadre-courbe { margin-left: -6px; margin-right: -6px; }
+.bouton-pesee { margin-top: 14px; }
+.poids-saisie { position: relative; }
+.poids-saisie .champ-poids { font-size: 30px; font-weight: 800; padding: 14px 56px 14px 18px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.poids-saisie span { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); font-size: 18px; font-weight: 700; color: var(--doux); pointer-events: none; }
+.ligne-pesee { width: 100%; text-align: left; align-items: center; }
+.ligne-pesee .he-date { padding-top: 0; width: 96px; }
+.ligne-pesee .lp-kg { flex: 1; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ligne-pesee .lp-ecart { font-size: 13.5px; font-weight: 700; color: var(--doux); font-variant-numeric: tabular-nums; }
+.ligne-pesee > .ico { width: 18px; height: 18px; color: var(--pale); }
